@@ -14,10 +14,11 @@ export const routes: Routes = [
     title: 'Practice · Twins for Change',
     loadComponent: () => import('./practice/practice-page').then((m) => m.PracticePage),
   },
-  {
-    path: 'architecture',
-    title: 'How it works · Twins for Change',
-    loadComponent: () => import('./architecture/architecture-page').then((m) => m.ArchitecturePage),
-  },
+  // /architecture is hidden on purpose. To re-enable, uncomment this route (see docs/build-summary.md).
+  // {
+  //   path: 'architecture',
+  //   title: 'How it works · Twins for Change',
+  //   loadComponent: () => import('./architecture/architecture-page').then((m) => m.ArchitecturePage),
+  // },
   { path: '**', redirectTo: 'chat' },
 ];

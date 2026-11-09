@@ -27,9 +27,7 @@
     <a routerLink="/practice" routerLinkActive="current" ariaCurrentWhenActive="page" title="Practice">
       <app-icon name="target" /><span class="nav-text">Practice</span>
     </a>
-    <a routerLink="/architecture" routerLinkActive="current" ariaCurrentWhenActive="page" title="How it works">
-      <app-icon name="layers" /><span class="nav-text">How it works</span>
-    </a>
+    <!-- "How it works" link hidden on purpose; see docs/build-summary.md to re-enable. -->
   </nav>
   <span class="gap"></span>
   @if (health.status() === 'offline') {

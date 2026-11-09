@@ -96,6 +96,19 @@ from real `dataset_rag.csv` rows), Lighthouse 12.8.2 (through `npx`), fontTools 
 
 ## needs_review
 
+### /architecture is hidden on purpose (2026-11-09, author request)
+The "How it works" page is not deleted, but it is not linked, routed, prerendered or bundled, because the
+deployed site is the only public place that would explain the architecture. This overrides feature 4 in
+CLAUDE.md. `/architecture` now redirects to `/chat`; the `site/src/app/architecture/` files are untouched.
+To re-enable it:
+1. `site/src/app/shared/top-bar.html`: restore the link (`routerLink="/architecture"`, `app-icon name="layers"`, text "How it works").
+2. `site/src/app/app.routes.ts`: uncomment the `architecture` route.
+3. `site/src/app/app.routes.server.ts`: add `{ path: 'architecture', renderMode: RenderMode.Prerender }` before the `practice` entry.
+4. `site/vercel.json`: add `{ "source": "/architecture", "destination": "/architecture/index.html" }` before the `/(.*)` rule.
+
+The sidebar status still shows "LLM: gemma3:4b (Ollama)" and "Search: Qdrant hybrid (bge-m3 + BM25, RRF)"
+(required by CLAUDE.md), so the stack is still visible. The rest of this file describes `/architecture` as it was before.
+
 ### Backend gaps (CLAUDE.md, "Not supported by the backend yet")
 
 1. **Token streaming.** The backend returns the full answer at once; the UI reveals it word by
