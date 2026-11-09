@@ -41,7 +41,7 @@ export class TopBar implements OnInit {
   protected readonly theme = inject(ThemeService);
   protected readonly health = inject(HealthService);
   /**
-   * 'site' is the website header (How it works, What sets us apart, the map, Open the tutor).
+   * 'site' is the website header (What sets us apart, the map, CRM, Open the tutor).
    * 'app' is the slim header of the tutor workspace (Chat, Practice, API status).
    */
   readonly variant = input<'site' | 'app'>('site');
@@ -55,7 +55,7 @@ export class TopBar implements OnInit {
   readonly menuToggle = output<void>();
   readonly newChatRequest = output<void>();
 
-  /** Practice and How it works scroll the window. */
+  /** Practice and the website pages scroll the window. */
   private readonly windowScrolled = signal(false);
   protected readonly lined = computed(() => this.scrolled() || this.windowScrolled());
   protected readonly statusText = computed(() => STATUS_TEXT[this.health.status()]);

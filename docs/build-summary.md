@@ -147,12 +147,13 @@ from real `dataset_rag.csv` rows), Lighthouse 12.8.2 (through `npx`), fontTools 
 ### /architecture is hidden on purpose (2026-11-09, author request)
 The "How it works" page is not deleted, but it is not linked, routed, prerendered or bundled, because the
 deployed site is the only public place that would explain the architecture. This overrides feature 4 in
-CLAUDE.md. `/architecture` now redirects to `/chat`; the `site/src/app/architecture/` files are untouched.
-To re-enable it:
-1. `site/src/app/shared/top-bar.html`: restore the link (`routerLink="/architecture"`, `app-icon name="layers"`, text "How it works").
-2. `site/src/app/app.routes.ts`: uncomment the `architecture` route.
-3. `site/src/app/app.routes.server.ts`: add `{ path: 'architecture', renderMode: RenderMode.Prerender }` before the `practice` entry.
-4. `site/vercel.json`: add `{ "source": "/architecture", "destination": "/architecture/index.html" }` before the `/(.*)` rule.
+CLAUDE.md. `/architecture` now shows the 404 page (the `**` route); the `site/src/app/architecture/` files are untouched.
+Re-applied after merge 105b5ad (the redesign from d7cd807 had brought the links back). To re-enable it:
+1. `site/src/app/app.routes.ts`: uncomment the `architecture` route.
+2. `site/src/app/shared/top-bar.html`: in the `@else` ('site' variant) branch, restore the link (`routerLink="/architecture"`, `app-icon name="layers"`, text "How it works") before `/difference`.
+3. Uncomment the commented-out `/architecture` links in `site/src/app/shared/footer.html`, `site/src/app/site/landing-page.html` (menu and footer), `site/src/app/difference/difference-page.html` (hero button and "See the architecture") and `site/src/app/not-found/not-found-page.html`.
+4. `site/src/app/app.routes.server.ts`: add `{ path: 'architecture', renderMode: RenderMode.Prerender }` before the `practice` entry. The FastAPI app (`src/modules/app/main.py`) already serves `architecture/index.html` when it exists, so the backend needs no change.
+5. Only if Vercel is used again: in `site/vercel.json`, add `{ "source": "/architecture", "destination": "/architecture/index.html" }` before the `/(.*)` rule.
 
 The sidebar status still shows "LLM: gemma3:4b (Ollama)" and "Search: Qdrant hybrid (bge-m3 + BM25, RRF)"
 (required by CLAUDE.md), so the stack is still visible. The rest of this file describes `/architecture` as it was before.

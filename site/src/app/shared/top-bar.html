@@ -20,16 +20,6 @@
     </a>
   }
   <!-- Text links when there is room; icons with the same accessible names when narrow. -->
-<<<<<<< HEAD
-  <nav class="topnav" aria-label="Main">
-    <a routerLink="/chat" routerLinkActive="current" ariaCurrentWhenActive="page" title="Chat">
-      <app-icon name="chat" /><span class="nav-text">Chat</span>
-    </a>
-    <a routerLink="/practice" routerLinkActive="current" ariaCurrentWhenActive="page" title="Practice">
-      <app-icon name="target" /><span class="nav-text">Practice</span>
-    </a>
-    <!-- "How it works" link hidden on purpose; see docs/build-summary.md to re-enable. -->
-=======
   <nav id="site-nav" class="topnav" aria-label="Main" [class.open]="menuOpen()" (click)="closeMenu()">
     @if (variant() === 'app') {
       <a routerLink="/chat" routerLinkActive="current" ariaCurrentWhenActive="page" title="Chat">
@@ -39,9 +29,7 @@
         <app-icon name="target" /><span class="nav-text">Practice</span>
       </a>
     } @else {
-      <a routerLink="/architecture" routerLinkActive="current" ariaCurrentWhenActive="page" title="How it works">
-        <app-icon name="layers" /><span class="nav-text">How it works</span>
-      </a>
+      <!-- "How it works" (/architecture) link hidden on purpose; see docs/build-summary.md to re-enable. -->
       <a routerLink="/difference" routerLinkActive="current" ariaCurrentWhenActive="page" title="What sets us apart">
         <app-icon name="columns" /><span class="nav-text">What sets us apart</span>
       </a>
@@ -52,7 +40,6 @@
         <app-icon name="grid" /><span class="nav-text">CRM</span>
       </a>
     }
->>>>>>> d7cd8078eab1afe66ac410459b28cfe53feb843a
   </nav>
   <span class="gap"></span>
   @if (variant() === 'app') {

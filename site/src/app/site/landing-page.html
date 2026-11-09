@@ -22,7 +22,7 @@
     <div id="landing-menu" class="menu" [class.open]="menuOpen()">
       <nav aria-label="Main">
         <ul class="links pages">
-          <li><a routerLink="/architecture" (click)="closeMenu()">How it works</a></li>
+          <!-- /architecture hidden on purpose, see docs/build-summary.md to re-enable: <li><a routerLink="/architecture" (click)="closeMenu()">How it works</a></li> -->
           <li><a routerLink="/difference" (click)="closeMenu()">Why us</a></li>
           <li><a routerLink="/paper" (click)="closeMenu()">The paper</a></li>
           <li><a class="boxed" routerLink="/crm" (click)="closeMenu()">CRM</a></li>
@@ -387,7 +387,7 @@
       <ul>
         <li><a routerLink="/chat">Chat</a></li>
         <li><a routerLink="/practice">Practice</a></li>
-        <li><a routerLink="/architecture">How it works</a></li>
+        <!-- /architecture hidden on purpose, see docs/build-summary.md to re-enable: <li><a routerLink="/architecture">How it works</a></li> -->
         <li><a routerLink="/difference">What sets us apart</a></li>
         <li><a routerLink="/paper">The paper</a></li>
         <li><a routerLink="/mapa">Map</a></li>

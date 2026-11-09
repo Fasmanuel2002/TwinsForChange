@@ -26,20 +26,12 @@ export const routes: Routes = [
     title: 'Practice · Twins for Change',
     loadComponent: () => import('./practice/practice-page').then((m) => m.PracticePage),
   },
-<<<<<<< HEAD
   // /architecture is hidden on purpose. To re-enable, uncomment this route (see docs/build-summary.md).
   // {
   //   path: 'architecture',
   //   title: 'How it works · Twins for Change',
   //   loadComponent: () => import('./architecture/architecture-page').then((m) => m.ArchitecturePage),
   // },
-  { path: '**', redirectTo: 'chat' },
-=======
-  {
-    path: 'architecture',
-    title: 'How it works · Twins for Change',
-    loadComponent: () => import('./architecture/architecture-page').then((m) => m.ArchitecturePage),
-  },
   {
     path: 'difference',
     title: 'What sets us apart · Twins for Change',
@@ -60,5 +52,4 @@ export const routes: Routes = [
     title: 'Page not found · Twins for Change',
     loadComponent: () => import('./not-found/not-found-page').then((m) => m.NotFoundPage),
   },
->>>>>>> d7cd8078eab1afe66ac410459b28cfe53feb843a
 ];
