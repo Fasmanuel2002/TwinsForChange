@@ -1,5 +1,5 @@
 <div class="head">
-  <a routerLink="/chat" class="brand">
+  <a routerLink="/" class="brand" title="Home">
     <span class="logo-tile"><app-logo [width]="22" /></span>
     <span class="name" aria-hidden="true">Twins for Change</span>
   </a>
@@ -134,7 +134,7 @@
       <div><dt>LLM:</dt><dd>gemma3:4b (Ollama)</dd></div>
       <div><dt>Search:</dt><dd>Qdrant hybrid (bge-m3 + BM25, RRF)</dd></div>
       <div><dt>API:</dt><dd>{{ apiLabel() }}</dd></div>
-      <div><dt>Backend:</dt><dd>{{ local ? 'local, no internet needed after setup' : 'RunPod (cloud)' }}</dd></div>
+      <div><dt>Backend:</dt><dd>{{ local ? 'local, no internet needed after setup' : 'VPS (cloud)' }}</dd></div>
     </dl>
   </details>
 </footer>
