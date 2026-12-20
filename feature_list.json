@@ -27,49 +27,49 @@
     "id": "F3",
     "name": "Prompt formatting with the chat template, NFC, stratified leak-free splits, loss masking",
     "owner": "developer",
-    "status": "not-started",
-    "evidence": "Gemma 3 developer pass 2026-12-20 (base model google/gemma-3-4b-it, loaded with Gemma3ForConditionalGeneration). features.py now ends the target with <end_of_turn> (id 106). No HF token on this Mac, so Google's gated tokenizer was not downloaded; checked instead with the ungated mirror unsloth/gemma-3-4b-it, whose chat_template.json has the same git blob hash as Google's (719b0cd): prompt `<bos><start_of_turn>user\\n...<end_of_turn>\\n<start_of_turn>model\\n`; on all 8,035 rows the unmasked labels decode to Yorùbá + <end_of_turn>; separate prompt/target tokenisation equals joint tokenisation on 500 rows; longest pair 880 tokens (MAX_LENGTH 1024 drops none). Split unchanged (6,283 / 876 / 876). Stays not-started until CI runs the smoke test and test_masking.py with Google's tokenizer (needs the HF_TOKEN secret).",
+    "status": "pass",
+    "evidence": "Gemma 3 4B: GitHub Actions run 50637853736 (commit 56a1189, HF_TOKEN secret, gated tokenizer reachable): 21 passed, 0 skipped, incl. the end-to-end smoke test on a tiny random Gemma 3 and the real-config LoRA count (238 modules, 59,604,992 params).",
     "testedAt": "2026-12-20"
   },
   {
     "id": "F4",
     "name": "LoRA r=32 on the language-model layers only (not the vision tower or projector), base frozen",
     "owner": "developer",
-    "status": "not-started",
-    "evidence": "Gemma 3 developer pass 2026-12-20 (base model google/gemma-3-4b-it, loaded with Gemma3ForConditionalGeneration). lora.py: Gemma 4 logic removed (clipping wrapper, KV-shared layers); same regex on `language_model` (the SigLIP tower also has q/k/v_proj; PEFT 0.22.0 has no gemma3 default). check_lora expects all 7 projections on every layer. Expected from the gemma-3-4b config (34 layers, hidden 2560, intermediate 10240, 8 x 256 query, 4 x 256 KV): 238 modules, 32 x (in+out) = 1,753,088 per layer, 59,604,992 trainable; computed config-only with the regex (no SigLIP module matched). Not run with torch yet: CI.",
+    "status": "pass",
+    "evidence": "Gemma 3 4B: GitHub Actions run 50637853736 (commit 56a1189, HF_TOKEN secret, gated tokenizer reachable): 21 passed, 0 skipped, incl. the end-to-end smoke test on a tiny random Gemma 3 and the real-config LoRA count (238 modules, 59,604,992 params).",
     "testedAt": "2026-12-20"
   },
   {
     "id": "F5",
     "name": "Training loop: bf16, gradient checkpointing, early stopping, best checkpoint on validation",
     "owner": "developer",
-    "status": "not-started",
-    "evidence": "Gemma 3 developer pass 2026-12-20 (base model google/gemma-3-4b-it, loaded with Gemma3ForConditionalGeneration). train.py unchanged in code; hyperparameters re-checked against Google's Gemma 3 QLoRA guide (generative-ai-docs a9eff8c576: lr 2e-4, 3 epochs, 10,000 examples). Not run yet: CI smoke test, then Colab.",
-    "testedAt": ""
+    "status": "pass",
+    "evidence": "Gemma 3 4B: GitHub Actions run 50637853736 (commit 56a1189, HF_TOKEN secret, gated tokenizer reachable): 21 passed, 0 skipped, incl. the end-to-end smoke test on a tiny random Gemma 3 and the real-config LoRA count (238 modules, 59,604,992 params).",
+    "testedAt": "2026-12-20"
   },
   {
     "id": "F6",
     "name": "Evaluation: sacreBLEU, chrF++, token accuracy, per category, baseline vs fine-tuned",
     "owner": "developer",
-    "status": "not-started",
-    "evidence": "Gemma 3 developer pass 2026-12-20 (base model google/gemma-3-4b-it, loaded with Gemma3ForConditionalGeneration). evaluate.py unchanged except the docstring. Not run yet: CI smoke test, then Colab.",
-    "testedAt": ""
+    "status": "pass",
+    "evidence": "Gemma 3 4B: GitHub Actions run 50637853736 (commit 56a1189, HF_TOKEN secret, gated tokenizer reachable): 21 passed, 0 skipped, incl. the end-to-end smoke test on a tiny random Gemma 3 and the real-config LoRA count (238 modules, 59,604,992 params).",
+    "testedAt": "2026-12-20"
   },
   {
     "id": "F7",
     "name": "Colab notebook notebooks/fine_tuning.ipynb that only calls src/fine_tuning",
     "owner": "developer",
     "status": "not-started",
-    "evidence": "Gemma 3 developer pass 2026-12-20 (base model google/gemma-3-4b-it, loaded with Gemma3ForConditionalGeneration). Notebook: Gemma 3 text, HF login from the Colab secret HF_TOKEN (google.colab.userdata), expected 238 modules / 59,604,992 parameters, QA-011 split wording fixed. Waiting for CI and the author's Colab A100 run.",
+    "evidence": "Notebook written for Gemma 3 4B (HF_TOKEN from Colab secrets); its logic passed CI through the smoke test. Waiting for the author's run on a Colab A100 (Definition of Done step 4).",
     "testedAt": ""
   },
   {
     "id": "F8",
     "name": "CPU smoke test of the whole pipeline on a tiny Gemma 3 model, run by GitHub Actions (.github/workflows/fine_tuning.yml) because torch>=2.6 has no Intel-Mac wheels",
     "owner": "developer",
-    "status": "not-started",
-    "evidence": "Gemma 3 developer pass 2026-12-20 (base model google/gemma-3-4b-it, loaded with Gemma3ForConditionalGeneration). test_smoke.py uses a tiny random Gemma3ForConditionalGeneration (2 text layers, real 262,208 vocab, 1-layer SigLIP tower; config builds without torch) and asserts the vision tower has no adapter. Workflow passes secrets.HF_TOKEN to the token check and tests; the job fails with an error if the secret is missing or cannot reach the gated repo. Not run yet: needs the secret and a push.",
-    "testedAt": ""
+    "status": "pass",
+    "evidence": "Gemma 3 4B: GitHub Actions run 50637853736 (commit 56a1189, HF_TOKEN secret, gated tokenizer reachable): 21 passed, 0 skipped, incl. the end-to-end smoke test on a tiny random Gemma 3 and the real-config LoRA count (238 modules, 59,604,992 params).",
+    "testedAt": "2026-12-20"
   },
   {
     "id": "F9",

@@ -1,7 +1,7 @@
 # Session handoff
 
 ## Next step
-1. **Author:** accept the Gemma licence for `google/gemma-3-4b-it` on Hugging Face, create a read token, and add it as `HF_TOKEN` in GitHub (`gh secret set HF_TOKEN --repo Fasmanuel2002/TwinsForChange`) and in Colab secrets. Then re-run the CI workflow (`gh workflow run fine_tuning.yml --ref feat/fine-tuning`) and mark F3–F8 from the result. Unverified until then: the tiny Gemma 3 config in `test_smoke.py`, the new loss-drop bounds in `test_lora.py`.
+1. Done: `HF_TOKEN` is set in GitHub and CI is green on Gemma 3 4B (run 50637853736, 21 passed, 0 skipped). F3–F6 and F8 pass.
 2. **Author:** run the notebook on a Colab A100, `SMOKE_TEST = True` first, then `False` (F7, Definition of Done step 4).
 3. **Open Minor findings (QA round 4):** QA-010 (`docs/dataset.md:95` says about 5 correct pairs are dropped, QA counts 10–12), QA-013 (alpha 64 vs 16 in Google's Gemma 3 guide; documented, early stopping guards it), QA-014 (`evaluate.py:54` sets `tokenizer.padding_side = "left"` on the shared tokenizer; training is unaffected today).
 
