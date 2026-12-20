@@ -1,7 +1,7 @@
 # Session handoff
 
 ## Next step
-1. **Author:** push `feat/fine-tuning` so `.github/workflows/fine_tuning.yml` runs the CPU smoke test (F8) and the torch tests (`test_lora.py`, `test_metrics.py`, the padding test in `test_masking.py`). These were written without being run, so expect a fix pass on the first CI run. No `HF_TOKEN` is needed (`google/gemma-4-E4B-it` is not gated). Then mark F4–F8 from the CI result.
+1. Done: the branch is pushed and CI is green (run 50629690494, 21 passed, incl. the smoke test). F4, F5, F6 and F8 pass.
 2. **Author:** run the notebook on a Colab A100, with `SMOKE_TEST = True` first and then `False` (Definition of Done step 4). The notebook clones `feat/fine-tuning` from `https://github.com/Fasmanuel2002/TwinsForChange.git`, so step 1 comes first.
 3. **Open Minor findings (QA round 2):**
    - QA-009: author only. `git remote set-url origin https://github.com/Fasmanuel2002/TwinsForChange.git`; the notebook URL is already correct.

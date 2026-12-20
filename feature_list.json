@@ -35,41 +35,41 @@
     "id": "F4",
     "name": "LoRA r=32 on language-model layers, base frozen, clipping wrapper kept",
     "owner": "developer",
-    "status": "not-started",
-    "evidence": "Written (src/fine_tuning/lora.py): r=32, alpha=64, dropout=0.1, regex target `.*language_model\\..*\\.(q|k|v|o|gate|up|down)_proj` (PEFT 0.22's own gemma4 default style, Google's Gemma 4 LoRA guide); check_lora asserts only lora_A/B trainable, adapters only under language_model, Gemma4ClippableLinear.linear untouched, A=(r, in) and B=(out, r) read from the model. Checked against transformers 5.27.1 / PEFT 0.22.0 source only; needs torch, so it awaits the first CI run (F8). Round 2 (QA-006): check_lora also asserts every decoder layer is adapted (7 projections, 5 on KV-shared layers, count equal to num_kv_shared_layers) and that the trainable count equals sum r*(in+out); prints the coverage (E4B expected: 258 modules, 42 layers, 69,763,072).",
-    "testedAt": ""
+    "status": "pass",
+    "evidence": "GitHub Actions run 50629690494 (commit e4ba7ab, torch 2.16.0+cpu, transformers 5.27.1, peft 0.22.0): 21 passed, incl. the end-to-end smoke test on a tiny random Gemma 4. test_lora.py passed: base frozen, adapter shapes, identity at init, clipping wrapper untouched, gradients reach adapters. Real E4B counts (258 modules, 69,763,072 params) are checked on Colab.",
+    "testedAt": "2026-12-20"
   },
   {
     "id": "F5",
     "name": "Training loop: bf16, gradient checkpointing, early stopping, best checkpoint on validation",
     "owner": "developer",
-    "status": "not-started",
-    "evidence": "Written (src/fine_tuning/train.py): Trainer with bf16, activation_checkpointing (transformers 5 name of gradient checkpointing), lr 2e-4 cosine, warmup 5%, effective batch 16, max 3 epochs, eval+save every 100 steps, EarlyStoppingCallback(patience=3), load_best_model_at_end on eval_loss; loss curves. Awaits the first CI run (F8).",
-    "testedAt": ""
+    "status": "pass",
+    "evidence": "GitHub Actions run 50629690494 (commit e4ba7ab, torch 2.16.0+cpu, transformers 5.27.1, peft 0.22.0): 21 passed, incl. the end-to-end smoke test on a tiny random Gemma 4. Training steps, early stopping and best-checkpoint restore ran on CPU. bf16 and A100 memory are checked on Colab.",
+    "testedAt": "2026-12-20"
   },
   {
     "id": "F6",
     "name": "Evaluation: sacreBLEU, chrF++, token accuracy, per category, baseline vs fine-tuned",
     "owner": "developer",
-    "status": "not-started",
-    "evidence": "Written (src/fine_tuning/evaluate.py): greedy generation, sacreBLEU corpus BLEU + chrF++ (word_order=2), teacher-forced loss and token accuracy on Yorùbá tokens, per group + All, baseline = same model under disable_adapter(), comparison table and 5 examples per group. sacreBLEU calls checked locally; the rest awaits the first CI run (F8). Round 2 (QA-001, QA-005): adds an 'All (toned)' row without the untoned questions; prints sacreBLEU signatures (metric_signatures); loss and token accuracy labelled '(diagnostic)' in the comparison table.",
-    "testedAt": ""
+    "status": "pass",
+    "evidence": "GitHub Actions run 50629690494 (commit e4ba7ab, torch 2.16.0+cpu, transformers 5.27.1, peft 0.22.0): 21 passed, incl. the end-to-end smoke test on a tiny random Gemma 4. test_metrics.py and the evaluation in the smoke test passed. Real scores come from the Colab run.",
+    "testedAt": "2026-12-20"
   },
   {
     "id": "F7",
     "name": "Colab notebook notebooks/fine_tuning.ipynb that only calls src/fine_tuning",
     "owner": "developer",
     "status": "not-started",
-    "evidence": "Written (notebooks/fine_tuning.ipynb, 25 cells, only calls src/fine_tuning): mounts Drive, clones the public repo (Fasmanuel2002/TwinsForChange, branch feat/fine-tuning), pinned %pip install, builds the dataset, SMOKE_TEST flag, print_trainable_parameters, loss curves, results table, 5 examples per group, adapter + LICENSE_NOTE.txt on Drive, reload check. No /Users paths or tokens. Needs the branch pushed and a run on the Colab A100 by the author. Round 2 (QA-003, QA-004, QA-005, QA-008, QA-009): asserts an A100 and prints GPU memory; resumes from the last Drive checkpoint (get_last_checkpoint + resume_from_checkpoint); notes on diagnostics, uncleaned baseline and small-group noise; frees the first model before the reload check. test_notebook.py: 5 passed.",
+    "evidence": "Notebook written; its logic passed CI through the smoke test. Waiting for the author's run on a Colab A100 (Definition of Done step 4).",
     "testedAt": ""
   },
   {
     "id": "F8",
     "name": "CPU smoke test of the whole pipeline on a tiny Gemma 4 model, run by GitHub Actions (.github/workflows/fine_tuning.yml) because torch>=2.6 has no Intel-Mac wheels",
     "owner": "developer",
-    "status": "not-started",
-    "evidence": "Written, awaiting first CI run: tests/fine_tuning/test_smoke.py (tiny random Gemma4ForConditionalGeneration from the real config classes with a clippable vision tower, real tokenizer, 32 real rows: format -> tokenize -> mask -> LoRA -> 4 train steps with eval/checkpoints -> eval vs baseline -> save -> reload, same greedy output) and .github/workflows/fine_tuning.yml (uv sync --locked, ruff, torch import check, build_dataset, pytest). Locally it skips (no torch). google/gemma-4-E4B-it is not gated (HF API: gated=False, Apache-2.0), so CI needs no HF_TOKEN.",
-    "testedAt": ""
+    "status": "pass",
+    "evidence": "GitHub Actions run 50629690494 (commit e4ba7ab, torch 2.16.0+cpu, transformers 5.27.1, peft 0.22.0): 21 passed, incl. the end-to-end smoke test on a tiny random Gemma 4.",
+    "testedAt": "2026-12-20"
   },
   {
     "id": "F9",
