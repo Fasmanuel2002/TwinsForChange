@@ -1,3 +1,73 @@
+# Fine-tuning QA report, round 4 (model switch to Gemma 3 4B)
+
+## Round 4
+
+### Verdict: PASS WITH ISSUES (provisional, CI and Colab not yet run on Gemma 3)
+- 0 Blockers, 0 Majors. Open Minor: QA-009 (author), QA-010, QA-011, plus new QA-013 and QA-014.
+- Nothing that needs torch was run: Intel Mac, torch tests are NOT RUN locally and must be confirmed by the next CI run on `feat/fine-tuning`. Static review plus tokenizer-side facts only.
+
+### Environment and commands (local)
+```
+uv run ruff check src/fine_tuning tests/fine_tuning       -> All checks passed!
+uv run ruff format --check tests/fine_tuning               -> 8 files already formatted
+uv run --group finetune pytest tests/fine_tuning -q -rs    -> 6 passed, 4 skipped in 5.49s
+  SKIPPED test_lora.py (no torch), test_masking.py (no transformers), test_metrics.py (no torch), test_smoke.py (needs torch>=2.6, runs in CI)
+```
+Pins in `pyproject.toml`: transformers 5.27.1, peft 0.22.0, torch >= 2.6 (CI will print the versions). The 4B download needs `HF_TOKEN`; this Mac has none.
+
+### Facts checked against sources (ungated mirror `unsloth/gemma-3-4b-it`, google/gemma-3-4b-it is gated, 401 here)
+- config.json: architecture `Gemma3ForConditionalGeneration`; text_config: hidden_size 2560, intermediate_size 10240, 34 layers, 8 heads, 4 KV heads, head_dim 256, vocab_size 262,208; vision: SigLIP, 27 layers, hidden 1152. `vocab_size_per_layer_input` does not exist in Gemma 3 (Gemma 4 only). `tie_word_embeddings` is not written in the file (config default: tied); the code never resizes embeddings, so it does not matter.
+- Parameter count recomputed by hand: per layer sum(in+out) = q 4,608 + k 3,584 + v 3,584 + o 4,608 + gate 12,800 + up 12,800 + down 12,800 = 54,784; x r 32 = 1,753,088 per layer; x 34 = **59,604,992** and 7 x 34 = **238** modules. Both match `lora.py` docstring, notebook cell and the developer's report.
+- Chat template (mirror `tokenizer_config.json`): `{{ bos_token }}` then `<start_of_turn>user\n...<end_of_turn>\n`; generation prompt ends `<start_of_turn>model\n`; assistant is mapped to role `model`; a system message is folded into the first user turn. `eos_token` `<end_of_turn>`, `pad_token` `<pad>` (id 0), padding_side `left`; generation_config eos ids [1, 106]. This matches `features.py` (prompt ends at the model turn, target `yoruba + <end_of_turn>`, bos asserted, id 106 looked up by token, not hardcoded) and `evaluate.py` stop ids (eos + `<end_of_turn>`, left padding at generation, right padding in the collator).
+- transformers v5.27.1 `modeling_gemma3.py`: no `token_type_ids` requirement when training (it only selects the image-block mask), so text-only training with labels works. Module names are `model.language_model.layers.N.*` and `model.vision_tower.*`, which the regex `.*language_model\..*\.(q|k|v|o|gate|up|down)_proj` separates (SigLIP also has q/k/v_proj, so bare names would have hit it). The projector has no nn.Linear.
+- `Gemma3ForConditionalGeneration` is the class in config.json `architectures`, so an adapter saved from it attaches to the same full checkpoint that the app's model corresponds to. Loaded with `dtype=torch.bfloat16`.
+- Hyperparameters unchanged (lr 2e-4, r 32, alpha 64 = scale 2, dropout 0.1). `train.py` now cites the Gemma 3 guide, which uses lr 2e-4, 3 epochs, alpha = r = 16, effective batch 4, constant schedule, max grad norm 0.3; the deviations (alpha 2r, batch 16, cosine, clip 1.0) are stated. Early stopping on validation loss and best-checkpoint reload remain. Acceptable, no unjustified 1e-3.
+- Grep: no Gemma 4 logic left in `src/`, `notebooks/`, `.github/`, `docs/dataset.md`, `docs/commands.md`; no `hf_...` token strings in the repo. The notebook reads `HF_TOKEN` from Colab `userdata`. The workflow passes `secrets.HF_TOKEN`, fails if empty, then fetches `tokenizer_config.json` so a token without licence access fails early.
+- Licence note: `licence_note()` states Gemma Terms of Use plus MAFAND CC BY-NC (non-commercial). Good.
+
+### Test changes (only `tests/fine_tuning/`)
+- New `gated.py`: `from_hub(load)` runs a Hub download; on `OSError` it skips locally and `pytest.fail`s when `CI` is set (GitHub Actions sets it). A token without Gemma licence access can no longer give a green run of skips. `test_smoke.py` already fails on a missing tokenizer.
+- `test_masking.py`: `MODEL_ID = google/gemma-3-4b-it`, tokenizer through `from_hub`, prompt must end with `<start_of_turn>model\n`.
+- `test_lora.py`: `tiny_gemma4` removed; uses `tiny_gemma3` from `test_smoke.py`. Per-layer test: all 7 projections on every layer. Clipping-wrapper test replaced by `test_no_adapter_in_vision_tower_or_projector` (and asserts the vision tower does have q_proj Linears, so the check is not vacuous). Real-config test is now `test_gemma3_regex_on_real_config_matches_expected_modules`: `google/gemma-3-4b-it` config on the meta device, 34 layers/2560/10240, 238 modules, 59,604,992 parameters, only language-model modules, vision q_proj exists but is not matched.
+- Loss-drop test: 60 steps instead of 40 and looser bounds (total drop > 0.3 nats; mean of last 10 steps at least 0.3 below the mean of the first 10). The old bound (0.5 nats, strictly decreasing every 10 steps) was calibrated on Gemma 4 (12.48 to 11.53). Gemma 3 has vocab 262,208 so ln(V) = 12.48, the same regime (random labels, frozen embeddings), but the tied, scaled embedding changes the initial logits, so the curve is unmeasured. The bound is a guess with margin until the first CI run (see Colab/CI list).
+- Not run with torch. Ruff clean.
+
+### Per-ID status (open IDs)
+| ID | Status |
+|---|---|
+| QA-001 to QA-008, QA-012 | Fixed earlier; no regression visible in a static read of the model-switch diff. Re-confirm on CI. |
+| QA-009 REPO_URL | Not fixed (author only). Notebook cell 2 `https://github.com/Fasmanuel2002/TwinsForChange.git`; `git remote` is `Fasmanuel2002/Hack4Edu_2026`. The clone will fail in a fresh Colab. |
+| QA-010 ratio rule drops correct pairs | Not fixed. `docs/dataset.md:95` still says "About 5 are correct"; round 2 counted about 10 to 12. |
+| QA-011 "80 / 10 / 10" text | Not fixed. `notebooks/fine_tuning.ipynb` line 140 says 80/10/10 while the real split after cleaning is 6,283 / 876 / 876 (about 78/11/11). The same sentence in the notebook does state the counts, so Minor. |
+
+### New findings
+- **QA-013 Minor: alpha/dropout deviate from the cited guide, effect unmeasured.** `lora.py` lora_config: alpha 64 against the guide's 16 means a 4x larger LoRA update at the same lr 2e-4 (scale 2 vs 1). Disclosed in the docstring and guarded by early stopping, so no action required before Colab; if validation loss rises after the first checks, retry with alpha 32 (scale 1) before changing anything else.
+- **QA-014 Minor: tokenizer padding side is mutated globally.** `evaluate.py:54` sets `tokenizer.padding_side = "left"`; the collator pads on the right by hand, so training is unaffected, but anything that later calls `tokenizer.pad` after evaluation will pad left. No current caller; note for maintainers. Same behaviour as before the switch (Gemma 3's own default is already left).
+
+### Checklist (round 4)
+| Section | Check | Status | Evidence |
+|---|---|---|---|
+| 1 | Loads `google/gemma-3-4b-it` with `Gemma3ForConditionalGeneration`, bf16, token from env/Colab secret | PASS (static) | `lora.py` MODEL_ID and loader; notebook cell 3 `userdata.get("HF_TOKEN")`; no token in repo |
+| 1 | transformers 5.27.1 supports the class | PASS (source) | modeling_gemma3.py at v5.27.1 |
+| 1 | Real load in bf16 on the A100 | NOT RUN | Colab |
+| 2 | Dataset checks and split leakage | PASS (unchanged, model independent) | rounds 1 to 3; dataset unchanged this round |
+| 3 | Chat template, prompt ends `<start_of_turn>model\n`, target ends `<end_of_turn>` id 106, no new tokens | PASS (template read on mirror, code read) | see facts above; test needs the gated tokenizer: NOT RUN locally |
+| 3 | Max length 1024 vs longest pair | NOT RUN | token lengths differ on the Gemma 3 tokenizer from Gemma 4; `test_no_adapter...`/`test_no_row_is_truncated_or_dropped` will check in CI. The code says "longest pair is 880 tokens", measured with the Gemma 4 tokenizer, so confirm with Gemma 3 (the vocabularies differ). |
+| 4 | Masking tests | NOT RUN (updated for Gemma 3) | `test_masking.py` |
+| 5 | LoRA regex, 238 modules, 59,604,992 params, vision untouched | PASS (arithmetic, regex on names) / NOT RUN (torch) | hand count above; tests updated |
+| 5 | Identity at init, base frozen, loss drops | NOT RUN | `test_lora.py` in CI |
+| 6 | Hyperparameters cited and justified, early stopping | PASS | `train.py` docstring |
+| 7 | Metrics code unchanged | PASS (earlier CI run) | round 3 |
+| 8 | Notebook: secrets, Drive, A100 assert, adapter reload | PASS (static, `test_notebook.py`); REPO_URL FAIL (QA-009) | |
+| 9 | CPU smoke test on tiny Gemma 3 | NOT RUN | CI |
+
+### To verify on Colab / CI (new for Gemma 3)
+- CI: first green run with a licensed `HF_TOKEN`. Expect all 21 tests passed, zero skips. Look at `test_lora.py::test_gradients_reach_adapters_and_loss_drops` first (my new loss bounds), the real-config test (238 / 59,604,992) and `test_smoke.py` building a tiny `Gemma3ForConditionalGeneration` with `SiglipVisionConfig` and `mm_tokens_per_image=4` (the tiny-config arguments are unverified).
+- Colab: `check_lora` prints "238 modules in 34 layers; 59,604,992 trainable parameters"; bf16 load; A100 memory at batch 8 x 1024 tokens with the 262,208-token logits (8 x 1024 x 262,208 x 4 bytes in fp32 = 8.6 GB for logits alone, plus gradient checkpointing; fits in 80 GB, but watch peak memory on the longest batches); zero-shot baseline chrF++ on the Gemma 3 tokenizer; generation stops at `<end_of_turn>` without trailing text; reload gives the same output.
+- Token lengths: `MAX_LENGTH = 1024` was justified by 880 tokens on the earlier tokenizer. If any row exceeds 1024 on Gemma 3, `tokenize_frame` drops it with a printed count (not silent), but the claim in `features.py` should be re-measured.
+
+---
+
 # Fine-tuning QA report, round 3 (CI evidence)
 
 ## Round 3

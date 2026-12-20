@@ -1,4 +1,4 @@
-"""LoRA checks on a tiny random Gemma 4 and on the real E4B config (meta device).
+"""LoRA checks on a tiny random Gemma 3 and on the real gemma-3-4b-it config (meta device).
 
 Needs torch, transformers and peft (runs in CI; skipped on the Intel Mac).
 """
@@ -12,7 +12,9 @@ torch = pytest.importorskip("torch")
 pytest.importorskip("peft")
 pytest.importorskip("transformers")
 
+from gated import from_hub
 from peft import get_peft_model
+from test_smoke import tiny_gemma3
 
 from src.fine_tuning.lora import LORA_TARGETS, lora_config
 
@@ -26,43 +28,6 @@ PROJECTIONS = {
     "down_proj",
 }
 LAYER = re.compile(r"language_model\.layers\.(\d+)\.\w+\.(\w+)$")
-
-
-def tiny_gemma4():
-    """Random Gemma 4: 4 text layers (last 2 share KV) and a clippable vision tower."""
-    from transformers import (
-        Gemma4Config,
-        Gemma4ForConditionalGeneration,
-        Gemma4TextConfig,
-        Gemma4VisionConfig,
-    )
-
-    torch.manual_seed(0)
-    text = Gemma4TextConfig(
-        hidden_size=64,
-        intermediate_size=128,
-        num_hidden_layers=4,
-        num_attention_heads=2,
-        num_key_value_heads=1,
-        head_dim=16,
-        global_head_dim=32,
-        hidden_size_per_layer_input=8,
-        num_kv_shared_layers=2,
-        layer_types=["sliding_attention", "full_attention"] * 2,
-        sliding_window=32,
-        final_logit_softcapping=30.0,
-    )
-    vision = Gemma4VisionConfig(
-        hidden_size=32,
-        intermediate_size=64,
-        num_hidden_layers=1,
-        num_attention_heads=2,
-        num_key_value_heads=2,
-        head_dim=16,
-        use_clipped_linears=True,
-    )
-    config = Gemma4Config(text_config=text, vision_config=vision, audio_config=None)
-    return Gemma4ForConditionalGeneration(config).eval()
 
 
 def adapted_modules(model):
@@ -80,7 +45,7 @@ def test_config_is_explicit() -> None:
 
 
 def test_identity_at_init() -> None:
-    model = tiny_gemma4()
+    model = tiny_gemma3()
     ids = torch.randint(5, 1000, (2, 12))
     with torch.no_grad():
         base = model(input_ids=ids).logits
@@ -91,7 +56,7 @@ def test_identity_at_init() -> None:
 
 
 def test_only_adapters_trainable_and_count_matches_formula() -> None:
-    peft_model = get_peft_model(tiny_gemma4(), lora_config())
+    peft_model = get_peft_model(tiny_gemma3(), lora_config())
     trainable = {n: p for n, p in peft_model.named_parameters() if p.requires_grad}
     assert trainable and all(".lora_A." in n or ".lora_B." in n for n in trainable)
     assert not [
@@ -113,34 +78,35 @@ def test_only_adapters_trainable_and_count_matches_formula() -> None:
         assert not m.lora_B["default"].weight.abs().any()  # B starts at zero
 
 
-def test_every_layer_gets_the_intended_modules_only_in_language_model() -> None:
-    peft_model = get_peft_model(tiny_gemma4(), lora_config())
+def test_every_layer_gets_all_seven_projections_only_in_language_model() -> None:
+    peft_model = get_peft_model(tiny_gemma3(), lora_config())
     names = list(adapted_modules(peft_model))
-    assert all(".language_model." in n for n in names)
-    assert not [n for n in names if "vision" in n or "audio" in n]
+    assert names and all(".language_model." in n for n in names)
     per_layer: dict[int, set[str]] = {}
     for n in names:
         layer, proj = LAYER.search(n).groups()
         per_layer.setdefault(int(layer), set()).add(proj)
-    assert set(per_layer) == {0, 1, 2, 3}
-    for layer, projs in per_layer.items():
-        shared = (
-            layer >= 2
-        )  # num_kv_shared_layers=2 in the tiny config: no k_proj / v_proj
-        assert projs == (PROJECTIONS - {"k_proj", "v_proj"} if shared else PROJECTIONS)
+    assert per_layer == {0: PROJECTIONS, 1: PROJECTIONS}  # tiny model: 2 layers
 
 
-def test_clipping_wrapper_is_untouched() -> None:
-    peft_model = get_peft_model(tiny_gemma4(), lora_config())
-    clippable = [
-        m for m in peft_model.modules() if type(m).__name__ == "Gemma4ClippableLinear"
+def test_no_adapter_in_vision_tower_or_projector() -> None:
+    peft_model = get_peft_model(tiny_gemma3(), lora_config())
+    assert not [
+        n
+        for n in adapted_modules(peft_model)
+        if "vision_tower" in n or "multi_modal_projector" in n
     ]
-    assert clippable
-    assert all(type(m.linear) is torch.nn.Linear for m in clippable)
+    # the SigLIP tower has q/k/v_proj Linears, so the regex (not the names) keeps it clean
+    vision = [
+        n
+        for n, m in peft_model.named_modules()
+        if "vision_tower" in n and n.endswith("q_proj")
+    ]
+    assert vision
 
 
 def test_gradients_reach_adapters_and_loss_drops() -> None:
-    peft_model = get_peft_model(tiny_gemma4(), lora_config()).train()
+    peft_model = get_peft_model(tiny_gemma3(), lora_config()).train()
     base_before = {
         n: p.detach().clone()
         for n, p in peft_model.named_parameters()
@@ -152,45 +118,46 @@ def test_gradients_reach_adapters_and_loss_drops() -> None:
         [p for p in peft_model.parameters() if p.requires_grad], lr=5e-3
     )
     losses = []
-    for _ in range(40):
+    for _ in range(60):
         loss = peft_model(input_ids=ids, labels=ids).loss
         loss.backward()
         optimizer.step()
         optimizer.zero_grad()
         losses.append(loss.item())
     assert all(math.isfinite(x) for x in losses), "non-finite loss"
-    # CI: 12.48 -> 11.53 in 40 steps (ln(262144)=12.48, frozen embeddings): a drop >0.5 nats, falling every 10 steps
-    assert losses[0] - losses[-1] > 0.5, losses[::10]
-    assert all(a > b for a, b in zip(losses[::10], losses[10::10])), losses[::10]
+    # Gemma 4 CI run: 12.48 -> 11.53 in 40 steps. Gemma 3 has the same shape (random
+    # labels, frozen embeddings, vocabulary 262,208 so ln(V)=12.48) but is not yet
+    # measured: loose bounds with 60 steps until the first CI run gives the real curve.
+    assert losses[0] - losses[-1] > 0.3, losses[::10]
+    assert sum(losses[-10:]) < sum(losses[:10]) - 3.0, losses[::10]
     for n, p in peft_model.named_parameters():
         if n in base_before:
             assert torch.equal(p, base_before[n]), f"base weight changed: {n}"
 
 
-def test_e4b_regex_on_real_config_matches_expected_modules() -> None:
-    """E4B (config.json: 42 layers, hidden 2560, intermediate 10240, 18 KV-shared layers):
-    k_proj/v_proj exist only on layers 0-23, so 24*7 + 18*5 = 258 adapted modules and
-    32 * sum(in + out) = 69,763,072 trainable parameters (global layers use head_dim 512)."""
-    from transformers import AutoConfig, Gemma4ForConditionalGeneration
+def test_gemma3_regex_on_real_config_matches_expected_modules() -> None:
+    """gemma-3-4b-it (config.json: 34 layers, hidden 2560, intermediate 10240, 8 heads,
+    4 KV heads, head_dim 256, vocab 262,208): per layer q 2560->2048, k/v 2560->1024,
+    o 2048->2560, gate/up 2560->10240, down 10240->2560, so sum(in + out) = 54,784;
+    7 * 34 = 238 modules and 32 * 54,784 * 34 = 59,604,992 trainable parameters.
+    The SigLIP tower (27 layers) also has q/k/v/out Linears but must not match."""
+    from transformers import AutoConfig, Gemma3ForConditionalGeneration
 
-    try:
-        config = AutoConfig.from_pretrained("google/gemma-4-E4B-it")
-    except OSError as error:
-        pytest.skip(f"config not available: {error}")
-    assert (config.text_config.hidden_size, config.text_config.intermediate_size) == (
+    config = from_hub(lambda: AutoConfig.from_pretrained("google/gemma-3-4b-it"))
+    text = config.text_config
+    assert (text.hidden_size, text.intermediate_size, text.num_hidden_layers) == (
         2560,
         10240,
+        34,
     )
     with torch.device("meta"):
-        model = Gemma4ForConditionalGeneration(config)
-    matched = {
-        n: m
-        for n, m in model.named_modules()
-        if isinstance(m, torch.nn.Linear) and re.fullmatch(LORA_TARGETS, n)
-    }
-    assert len(matched) == 258
+        model = Gemma3ForConditionalGeneration(config)
+    linears = {n: m for n, m in model.named_modules() if isinstance(m, torch.nn.Linear)}
+    matched = {n: m for n, m in linears.items() if re.fullmatch(LORA_TARGETS, n)}
+    assert len(matched) == 238
     assert (
         sum(32 * (m.in_features + m.out_features) for m in matched.values())
-        == 69_763_072
+        == 59_604_992
     )
-    assert not [n for n in matched if "vision" in n or "audio" in n]
+    assert all(".language_model." in n for n in matched)
+    assert [n for n in linears if "vision_tower" in n and n.endswith("q_proj")]
