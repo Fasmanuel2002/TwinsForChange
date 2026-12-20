@@ -32,7 +32,27 @@ required-environments = ["sys_platform == 'darwin' and platform_machine == 'x86_
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
+# LoRA fine-tuning (src/fine_tuning). Same pins as the Colab notebook's pip install.
+# torch>=2.6 has no Intel-Mac wheels, so torch-based packages are skipped there.
+finetune = [
+    "torch>=2.6 ; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "transformers==5.27.1 ; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "peft==0.22.0 ; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "accelerate==1.16.0 ; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "sacrebleu==2.6.0",
+    "matplotlib>=3.10",
+]
+
+# CPU-only torch on Linux (GitHub Actions smoke test); Colab keeps its own CUDA torch.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

@@ -1,0 +1,30 @@
+# CPU smoke test of the LoRA fine-tuning pipeline (tests/fine_tuning).
+# Runs here because torch>=2.6 has no Intel-Mac wheels. google/gemma-4-E4B-it is
+# not gated, so no Hugging Face token is needed.
+name: fine-tuning
+
+on:
+  push:
+    branches: [feat/fine-tuning]
+  workflow_dispatch:
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install (CPU torch from the PyTorch index, see pyproject.toml)
+        run: uv sync --group finetune --locked
+      - name: Lint
+        run: uv run ruff check src/fine_tuning tests/fine_tuning
+      - name: Check torch is installed (otherwise the smoke test would only skip)
+        run: uv run --group finetune python -c "import torch, transformers, peft; print(torch.__version__, transformers.__version__, peft.__version__)"
+      - name: Build the dataset (downloads from Hugging Face and GitHub)
+        run: uv run python -m src.fine_tuning.build_dataset
+      - name: Tests
+        run: uv run --group finetune pytest tests/fine_tuning -q -rs
