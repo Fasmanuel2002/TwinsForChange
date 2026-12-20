@@ -217,3 +217,7 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 ideas.txt
+# Fine-tuning: never commit data, checkpoints or adapters
+data/
+outputs/
+*.safetensors

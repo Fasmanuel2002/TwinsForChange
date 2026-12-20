@@ -1,0 +1,82 @@
+[
+  {
+    "id": "F1",
+    "name": "Parallel English-Yoruba dataset in data/fine_tuning/en_yo_parallel.csv, sources and licences in docs/dataset.md",
+    "owner": "translator",
+    "status": "pass",
+    "evidence": "`uv run python -m src.fine_tuning.build_dataset` wrote data/fine_tuning/en_yo_parallel.csv: 8,800 rows (Translation 6,549, Reading comprehension 1,388, Sciences and humanities 605, Mathematics 258); dropped 24 untranslated + 74 duplicate pairs; built-in asserts passed (AfriMGSM answer_number, AfriMMLU subject+answer, Belebele (link, question_number) join, NFC, no empty cells, no duplicate pairs). Sources and licences in docs/dataset.md. tests/fine_tuning/check_dataset.py does not exist yet (QA writes it).",
+    "testedAt": "2026-12-20"
+  },
+  {
+    "id": "F1b",
+    "name": "Train-only extra: GSM8K train English questions machine-translated with the Google Cloud Translation API into data/fine_tuning/en_yo_gt_train_extra.csv (script src/fine_tuning/gt_extra.py)",
+    "owner": "translator",
+    "status": "not-started",
+    "evidence": "Script written (src/fine_tuning/gt_extra.py), not run: needs GOOGLE_TRANSLATE_API_KEY from the author. Without the key it exits with a clear message (checked 2026-12-20). Rows are train-only, never validation or test.",
+    "testedAt": ""
+  },
+  {
+    "id": "F2",
+    "name": "finetune uv dependency group and init.sh",
+    "owner": "developer",
+    "status": "pass",
+    "evidence": "pyproject.toml: `finetune` group (torch>=2.6, transformers==5.27.1, peft==0.22.0, accelerate==1.16.0 behind the marker `sys_platform != 'darwin' or platform_machine != 'x86_64'`; sacrebleu==2.6.0, matplotlib), ruff in dev, CPU torch index for Linux via [tool.uv.sources]. `uv lock` resolves 158 packages (Linux gets torch 2.16.0+cpu, cp313 manylinux x86_64 wheel in the lock); `uv sync --group finetune --locked --inexact --dry-run` makes no changes; `./init.sh` passes on the Intel Mac (8,800 rows). init.sh now syncs with --inexact, because an exact sync removed the ad-hoc ipykernel (restored with `uv pip install ipykernel`).",
+    "testedAt": "2026-12-20"
+  },
+  {
+    "id": "F3",
+    "name": "Prompt formatting with the chat template, NFC, stratified leak-free splits, loss masking",
+    "owner": "developer",
+    "status": "pass",
+    "evidence": "src/fine_tuning/data.py (pandas only) + features.py. Checked on the real CSV: grouped (shared English/Yorùbá, NFC+lowercase+whitespace) stratified split 7,040/880/880, deterministic across runs, every repeated English (36 rows) and Yorùbá (16 rows) key sits in one split; train-only extra drops val/test overlaps (fake extra: 2 of 3 dropped). With the real transformers 5.27.1 tokenizer (scratch venv, no torch): prompt `<bos><|turn>user\\n...<turn|>\\n<|turn>model\\n`, target `{yoruba}<turn|>` (id 106), labels -100 on the prompt; separate prompt/target tokenisation equals joint tokenisation on 500 rows; longest pair 880 tokens (MAX_LENGTH 1024 drops none). The torch collator (pad_batch) only runs in the CI smoke test. Round 2 (QA-001, QA-002, QA-007): 45 noisy pairs dropped before the split (41 with YO/EN char ratio outside 0.4-2.5, 4 known misaligned); untoned Belebele questions dropped from train only (0 / 90 / 90); split now 6,283 / 876 / 876, deterministic, tests/fine_tuning/check_dataset.py: all blocking checks passed (0 leaks under exact, normalised and diacritic-stripped keys). features.py imports torch lazily (pad_batch only) and transformers for type hints only, so the prompt/masking code imports without torch.",
+    "testedAt": "2026-12-20"
+  },
+  {
+    "id": "F4",
+    "name": "LoRA r=32 on language-model layers, base frozen, clipping wrapper kept",
+    "owner": "developer",
+    "status": "not-started",
+    "evidence": "Written (src/fine_tuning/lora.py): r=32, alpha=64, dropout=0.1, regex target `.*language_model\\..*\\.(q|k|v|o|gate|up|down)_proj` (PEFT 0.22's own gemma4 default style, Google's Gemma 4 LoRA guide); check_lora asserts only lora_A/B trainable, adapters only under language_model, Gemma4ClippableLinear.linear untouched, A=(r, in) and B=(out, r) read from the model. Checked against transformers 5.27.1 / PEFT 0.22.0 source only; needs torch, so it awaits the first CI run (F8). Round 2 (QA-006): check_lora also asserts every decoder layer is adapted (7 projections, 5 on KV-shared layers, count equal to num_kv_shared_layers) and that the trainable count equals sum r*(in+out); prints the coverage (E4B expected: 258 modules, 42 layers, 69,763,072).",
+    "testedAt": ""
+  },
+  {
+    "id": "F5",
+    "name": "Training loop: bf16, gradient checkpointing, early stopping, best checkpoint on validation",
+    "owner": "developer",
+    "status": "not-started",
+    "evidence": "Written (src/fine_tuning/train.py): Trainer with bf16, activation_checkpointing (transformers 5 name of gradient checkpointing), lr 2e-4 cosine, warmup 5%, effective batch 16, max 3 epochs, eval+save every 100 steps, EarlyStoppingCallback(patience=3), load_best_model_at_end on eval_loss; loss curves. Awaits the first CI run (F8).",
+    "testedAt": ""
+  },
+  {
+    "id": "F6",
+    "name": "Evaluation: sacreBLEU, chrF++, token accuracy, per category, baseline vs fine-tuned",
+    "owner": "developer",
+    "status": "not-started",
+    "evidence": "Written (src/fine_tuning/evaluate.py): greedy generation, sacreBLEU corpus BLEU + chrF++ (word_order=2), teacher-forced loss and token accuracy on Yorùbá tokens, per group + All, baseline = same model under disable_adapter(), comparison table and 5 examples per group. sacreBLEU calls checked locally; the rest awaits the first CI run (F8). Round 2 (QA-001, QA-005): adds an 'All (toned)' row without the untoned questions; prints sacreBLEU signatures (metric_signatures); loss and token accuracy labelled '(diagnostic)' in the comparison table.",
+    "testedAt": ""
+  },
+  {
+    "id": "F7",
+    "name": "Colab notebook notebooks/fine_tuning.ipynb that only calls src/fine_tuning",
+    "owner": "developer",
+    "status": "not-started",
+    "evidence": "Written (notebooks/fine_tuning.ipynb, 25 cells, only calls src/fine_tuning): mounts Drive, clones the public repo (Fasmanuel2002/TwinsForChange, branch feat/fine-tuning), pinned %pip install, builds the dataset, SMOKE_TEST flag, print_trainable_parameters, loss curves, results table, 5 examples per group, adapter + LICENSE_NOTE.txt on Drive, reload check. No /Users paths or tokens. Needs the branch pushed and a run on the Colab A100 by the author. Round 2 (QA-003, QA-004, QA-005, QA-008, QA-009): asserts an A100 and prints GPU memory; resumes from the last Drive checkpoint (get_last_checkpoint + resume_from_checkpoint); notes on diagnostics, uncleaned baseline and small-group noise; frees the first model before the reload check. test_notebook.py: 5 passed.",
+    "testedAt": ""
+  },
+  {
+    "id": "F8",
+    "name": "CPU smoke test of the whole pipeline on a tiny Gemma 4 model, run by GitHub Actions (.github/workflows/fine_tuning.yml) because torch>=2.6 has no Intel-Mac wheels",
+    "owner": "developer",
+    "status": "not-started",
+    "evidence": "Written, awaiting first CI run: tests/fine_tuning/test_smoke.py (tiny random Gemma4ForConditionalGeneration from the real config classes with a clippable vision tower, real tokenizer, 32 real rows: format -> tokenize -> mask -> LoRA -> 4 train steps with eval/checkpoints -> eval vs baseline -> save -> reload, same greedy output) and .github/workflows/fine_tuning.yml (uv sync --locked, ruff, torch import check, build_dataset, pytest). Locally it skips (no torch). google/gemma-4-E4B-it is not gated (HF API: gated=False, Apache-2.0), so CI needs no HF_TOKEN.",
+    "testedAt": ""
+  },
+  {
+    "id": "F9",
+    "name": "QA verdict PASS in qa/fine_tuning_qa_report.md",
+    "owner": "qa-engineer",
+    "status": "pass",
+    "evidence": "QA round 2 (qa/fine_tuning_qa_report.md): 0 Blocker, 0 Major, 3 Minor open (QA-009 author-only remote URL; QA-010 docs/dataset.md:95 says ~5 correct pairs dropped, QA counts 10-12; QA-011 notebook cell 9 says 80/10/10, real split 6,283/876/876). Provisional: torch checks (LoRA, training, smoke, metrics) not run until CI and Colab. ruff clean; pytest 6 passed, 4 skipped.",
+    "testedAt": "2026-12-20"
+  }
+]
