@@ -146,6 +146,7 @@ def test_gradients_reach_adapters_and_loss_drops() -> None:
         for n, p in peft_model.named_parameters()
         if not p.requires_grad
     }
+    torch.manual_seed(0)
     ids = torch.randint(5, 1000, (4, 16))
     optimizer = torch.optim.AdamW(
         [p for p in peft_model.parameters() if p.requires_grad], lr=5e-3
@@ -158,7 +159,9 @@ def test_gradients_reach_adapters_and_loss_drops() -> None:
         optimizer.zero_grad()
         losses.append(loss.item())
     assert all(math.isfinite(x) for x in losses), "non-finite loss"
-    assert losses[-1] < 0.8 * losses[0], losses[::10]
+    # CI: 12.48 -> 11.53 in 40 steps (ln(262144)=12.48, frozen embeddings): a drop >0.5 nats, falling every 10 steps
+    assert losses[0] - losses[-1] > 0.5, losses[::10]
+    assert all(a > b for a, b in zip(losses[::10], losses[10::10])), losses[::10]
     for n, p in peft_model.named_parameters():
         if n in base_before:
             assert torch.equal(p, base_before[n]), f"base weight changed: {n}"

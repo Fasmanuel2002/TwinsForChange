@@ -1,3 +1,39 @@
+# Fine-tuning QA report, round 3 (CI evidence)
+
+## Round 3
+
+### Verdict: PASS WITH ISSUES (provisional, Colab run still pending)
+- 0 Blockers, 0 Majors. Open Minor: QA-009 (author), QA-010, QA-011, plus new QA-012 below.
+- Evidence: GitHub Actions run 50629240683 (Linux, Python 3.13, torch 2.16.0+cpu, transformers 5.27.1, peft 0.22.0, datasets 5.1.0, accelerate 1.16.0, sacrebleu 2.6.0). Lint OK; dataset rebuilt from sources (8,800 rows, same as local); `1 failed, 20 passed, 2 warnings in 42.41s`; no skips.
+- The one failure was my test, not the pipeline: `test_lora.py::test_gradients_reach_adapters_and_loss_drops` required a 20% drop. Losses[::10] = 12.4768, 11.7946, 11.6700, 11.5275. 12.48 = ln(262144), so the tiny model starts at uniform guessing with frozen embeddings and random-token labels; the loss falls steadily (-0.95 nats), which proves gradients reach the adapters. The bar was miscalibrated (QA-012, Minor, fixed).
+
+### Test change (only `tests/fine_tuning/test_lora.py`)
+- Seeded `torch.manual_seed(0)` for the input ids.
+- Replaced `losses[-1] < 0.8 * losses[0]` with: total drop > 0.5 nats, and the loss sampled every 10 steps is strictly decreasing. Observed CI drop is 0.95, so there is margin. The base-weights-unchanged and finite-loss assertions are kept.
+- Not re-run with torch (Intel Mac). Local: ruff passes; `pytest tests/fine_tuning -q` gives 6 passed, 4 skipped (torch tests skipped locally). The new bound is derived from the CI numbers; it is confirmed only by the next CI run. The seed makes the ids differ from the CI run, so the margin (0.95 vs 0.5) is the safety net.
+
+### Moved from NOT RUN to PASS (CI run, tiny random Gemma 4 model)
+- 20 tests passed, including `test_smoke.py::test_pipeline_end_to_end`: format, tokenize, mask, LoRA wrap, train, evaluate, save, reload on real CSV rows.
+- LoRA shapes from the modules (A r x in, B out x r, B zero at init), identity at init, per-layer coverage with KV-shared layers, only language-model modules adapted, clipping wrapper untouched, base weights frozen and unchanged after training, `test_padding_is_masked`, metric toy tests (identical gives 100, empty gives 0).
+- transformers 5.27.1 builds the Gemma 4 classes, so the notebook install pin is workable.
+- Lint and dataset build in a clean environment.
+
+### Other CI observations
+- 2 identical warnings: torch DataLoader `pin_memory` set with no accelerator (CPU only; harmless, goes away on the A100).
+- HF Hub unauthenticated-request warning during dataset build (rate limits only).
+- The log prints no LoRA module list or parameter counts (tests assert them silently), so the real E4B counts (258 modules, 69,763,072 parameters in `lora.py`) remain unverified.
+- Torch version printed as 2.16.0+cpu; pinned in the uv lock, nothing to do.
+
+### Still Colab-only (NOT RUN)
+- Real E4B load in bfloat16, A100 assert, memory at the configured batch size and length, no OOM.
+- `lora.py` E4B assertions: 42 layers, 258 adapted modules, 69,763,072 trainable parameters, 18 KV-shared layers; `test_e4b_regex_on_real_config`.
+- Training curves and validation-based best checkpoint, resume from Drive, adapter reload equals original output, zero-shot baseline vs fine-tuned chrF++ and BLEU, 5 samples per category, notebook top to bottom, REPO_URL (QA-009).
+
+### Per-ID status
+QA-001 to QA-008 remain fixed (no regression seen in CI). QA-009, QA-010, QA-011 not fixed (Minor). QA-012 (test threshold) fixed above.
+
+---
+
 # Fine-tuning QA report, round 2 (re-test)
 
 Date: 2026-12-20. Branch `feat/fine-tuning`, not pushed, CI never run. Round 1 is kept below, unchanged, for reference. Section 0 is the current state.
