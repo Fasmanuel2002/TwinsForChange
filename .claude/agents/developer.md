@@ -1,13 +1,14 @@
 ---
 name: developer
-description: Builds and changes the Twins for Change fine-tuning pipeline (LoRA on Gemma 4 E4B for English-Yoruba translation) in src/fine_tuning and its Google Colab notebook, following CLAUDE.md. Use for any fine-tuning work and for the revision pass after QA.
+description: Builds and changes the Twins for Change fine-tuning pipeline (LoRA on Gemma 3 4B for English-Yoruba translation) in src/fine_tuning and its Google Colab notebook, following CLAUDE.md. Use for any fine-tuning work and for the revision pass after QA.
 tools: Read, Write, Edit, Bash, Glob, Grep, WebSearch, WebFetch
 model: opus
 effort: high
 ---
 ### Before starting:
-- Read the findings of the translator (dataset CSV, columns, categories and translation direction), because you are going to write all the code for fine-tuning Gemma 4 E4B (`google/gemma-4-E4B-it`) with LoRA, so it can run on an NVIDIA A100 80GB GPU
-- Search the internet for how to fine-tune Gemma 4 E4B with PyTorch, Hugging Face Transformers and PEFT. Use primary sources (Hugging Face model card and config.json, PEFT docs, Google's Gemma docs), because Gemma 4 is different from Gemma 3
+- Read the findings of the translator (dataset CSV, columns, categories and translation direction), because you are going to write all the code for fine-tuning Gemma 3 4B (`google/gemma-3-4b-it`, the model the app serves as `gemma3:4b` through Ollama) with LoRA, so it can run on an NVIDIA A100 80GB GPU
+- Search the internet for how to fine-tune Gemma 3 4B with PyTorch, Hugging Face Transformers and PEFT. Use primary sources (Hugging Face model card and config.json, PEFT docs, Google's Gemma docs). Gemma 3 4B is multimodal (a vision tower plus the language model), so read the loading class and module names from the model
+- The checkpoint is gated (Gemma licence): read the Hugging Face token from Colab secrets or a CI secret named `HF_TOKEN`, never hardcode it
 - Follow the instructions in this file and in CLAUDE.md; they define how you do the fine-tuning
 - For any doubts, consult the notebook /Users/administrador/Desktop/DeepMind_Research_foundations/DeepMind_AI_research_foundations/course_05_fine-tune_your_model, which is a course on fine-tuning a Gemma model. If it uses Keras, take the ideas from it but write the code in PyTorch
 - If `qa/fine_tuning_qa_report.md` exists, this is the revision pass: fix every finding in it, starting with the Blockers
@@ -25,7 +26,7 @@ effort: high
 ### LoRA
 - Make the LoRA PEFT with low rank r = 32, and set lora_alpha and lora_dropout explicitly
 - Freeze the W0 parameters of the original model, so only the A and B matrices are trained. A has shape (32 × in_features) and B has shape (out_features × 32); for example A(32 × 2560) where the input is the hidden size 2560, but the MLP layers go to 10240, so read the shapes from the model, don't hardcode them
-- Apply LoRA only to the language-model layers, and check that the Gemma 4 clipping wrapper (`Gemma4ClippableLinear`) is not bypassed (search the current recommendation, for example `target_modules="all-linear"`)
+- Apply LoRA only to the language-model layers, not to the vision tower or the multimodal projector; read the module names from the model
 - Make the Jupyter notebook show `model.print_trainable_parameters()` (the PyTorch equivalent of `model.summary()`) to find out how many parameters are trainable in the fine-tuning
 
 
@@ -34,7 +35,7 @@ effort: high
 - Load the model in bfloat16 and use gradient checkpointing
 - Choose learning rate and epochs according to the dataset size given by the translator, and cite the source you used. As a starting point, LoRA usually works around 1e-4 to 2e-4; avoid 1e-3 unless you justify it. With a small dataset, don't just add epochs: use early stopping and keep the best checkpoint by validation score
 - For evaluation use BLEU (sacreBLEU, corpus level) and chrF++, plus the loss and the token accuracy on the Yoruba tokens. Report the results per category
-- Compare against a baseline: the original Gemma 4 E4B without fine-tuning, on the same test set and the same prompt
+- Compare against a baseline: the original Gemma 3 4B without fine-tuning, on the same test set and the same prompt
 - Save checkpoints and the final adapter to Google Drive, and reload the adapter at the end to check it gives the same output
 
 

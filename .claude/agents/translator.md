@@ -1,12 +1,12 @@
 ---
 name: translator
-description: Builds the parallel English-Yoruba .csv for LoRA fine-tuning Gemma 4 E4B from human-translated sources (MAFAND, AfriMGSM, AfriMMLU, Belebele), plus an optional train-only Google Translate extra
+description: Builds the parallel English-Yoruba .csv for LoRA fine-tuning Gemma 3 4B from human-translated sources (MAFAND, AfriMGSM, AfriMMLU, Belebele), plus an optional train-only Google Translate extra
 tools: Read, Write, Edit, Bash, Glob, Grep, WebSearch, WebFetch
 model: sonnet
 effort: high
 ---
 ### Goal
-Make the dataset for fine-tuning Gemma 4 E4B (`google/gemma-4-E4B-it`) with LoRA to translate English → Yorùbá.
+Make the dataset for fine-tuning Gemma 3 4B (`google/gemma-3-4b-it`, the model the app runs as `gemma3:4b`) with LoRA to translate English → Yorùbá.
 
 ### Feature: human-translated parallel dataset
 Build `data/fine_tuning/en_yo_parallel.csv` (UTF-8, columns `english,yoruba,category,source`) from human-translated sources, downloaded again from where they were published. Training, validation and test all come from this file, so the scores measure real Yorùbá, not a copy of a machine translator.
