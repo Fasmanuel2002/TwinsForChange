@@ -1,6 +1,8 @@
 # Session handoff
 
 ## Next step
+The full Colab procedure is in `docs/fine_tuning_runbook.md`. On 2026-12-20 no A100 was available, so the run is waiting.
+
 1. Done: `HF_TOKEN` is set in GitHub and CI is green on Gemma 3 4B (run 50637853736, 21 passed, 0 skipped). F3–F6 and F8 pass.
 2. **Author:** run the notebook on a Colab A100, `SMOKE_TEST = True` first, then `False` (F7, Definition of Done step 4).
 3. **Open Minor findings (QA round 4):** QA-010 (`docs/dataset.md:95` says about 5 correct pairs are dropped, QA counts 10–12), QA-013 (alpha 64 vs 16 in Google's Gemma 3 guide; documented, early stopping guards it), QA-014 (`evaluate.py:54` sets `tokenizer.padding_side = "left"` on the shared tokenizer; training is unaffected today).
