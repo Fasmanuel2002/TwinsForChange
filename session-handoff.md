@@ -1,16 +1,14 @@
 # Session handoff
 
 ## Next step
-1. Done: the branch is pushed and CI is green (run 50629690494, 21 passed, incl. the smoke test). F4, F5, F6 and F8 pass.
-2. **Author:** run the notebook on a Colab A100, with `SMOKE_TEST = True` first and then `False` (Definition of Done step 4). The notebook clones `feat/fine-tuning` from `https://github.com/Fasmanuel2002/TwinsForChange.git`, so step 1 comes first.
-3. **Open Minor findings (QA round 2):**
-   - QA-009: author only. `git remote set-url origin https://github.com/Fasmanuel2002/TwinsForChange.git`; the notebook URL is already correct.
-   - QA-010: `docs/dataset.md:95` says about 5 correct pairs are dropped by the length-ratio rule; QA counts 10–12 (number-in-words rows and short sentences). Fix the number, or relax the rule.
-   - QA-011: notebook cell 9 says the split is 80/10/10; it is really 6,283 / 876 / 876.
+1. **Author:** accept the Gemma licence for `google/gemma-3-4b-it` on Hugging Face, create a read token, and add it as `HF_TOKEN` in GitHub (`gh secret set HF_TOKEN --repo Fasmanuel2002/TwinsForChange`) and in Colab secrets. Then re-run the CI workflow (`gh workflow run fine_tuning.yml --ref feat/fine-tuning`) and mark F3–F8 from the result. Unverified until then: the tiny Gemma 3 config in `test_smoke.py`, the new loss-drop bounds in `test_lora.py`.
+2. **Author:** run the notebook on a Colab A100, `SMOKE_TEST = True` first, then `False` (F7, Definition of Done step 4).
+3. **Open Minor findings (QA round 4):** QA-010 (`docs/dataset.md:95` says about 5 correct pairs are dropped, QA counts 10–12), QA-013 (alpha 64 vs 16 in Google's Gemma 3 guide; documented, early stopping guards it), QA-014 (`evaluate.py:54` sets `tokenizer.padding_side = "left"` on the shared tokenizer; training is unaffected today).
 
 ## Notes
-- Nothing that uses torch has run yet. This Intel Mac can't install torch>=2.6. New in round 2 and not yet run: `check_lora`'s per-layer coverage and parameter-count asserts, the "All (toned)" row, `metric_signatures()`, and the resume call in the notebook.
-- Hyperparameters: lr 2e-4, cosine schedule, 5% warmup, effective batch 16, at most 3 epochs (about 1,180 steps on 6,283 training pairs), early stopping (patience 3 evaluations, 100 steps apart), best checkpoint by validation loss. Source: Google's Gemma 4 LoRA guide. LoRA: r 32, alpha 64 (Google's range for r=32), dropout 0.1 (QLoRA paper, models up to 13B).
-- Belebele questions (untoned) are not trained on; they stay in validation and test as "Reading comprehension (untoned questions)". "All (toned)" is the headline score. 45 noisy pairs are dropped before the split. See `docs/dataset.md`.
-- Not done from QA round 1 (optional suggestions): no diacritic-insensitive extra score, no bootstrap confidence intervals (QA-005, QA-008); the notebook carries a note on small-group noise instead.
-- F1b (Google Translate extra) is still waiting for an API key. If `en_yo_gt_train_extra.csv` is placed in the Drive folder, the notebook adds it to train only.
+- Nothing that uses torch has run for Gemma 3 yet. Google's gated tokenizer has not been downloaded on this Mac (no token); masking and lengths were checked with the ungated `unsloth/gemma-3-4b-it` mirror, whose chat template is byte-identical to Google's.
+- Loading class: `Gemma3ForConditionalGeneration` (vision tower ~0.4B parameters stays loaded but frozen and unadapted; about 0.8 GB in bf16). The text-only `Gemma3ForCausalLM` was not used because its module names differ, so an adapter trained on it would not attach to the full model.
+- Hyperparameters: lr 2e-4, cosine, 5% warmup, effective batch 16, at most 3 epochs (~1,180 steps on 6,283 pairs), early stopping (patience 3 evaluations, 100 steps apart), best checkpoint by validation loss. Source: Google's Gemma 3 QLoRA guide (generative-ai-docs commit a9eff8c576: 2e-4, 3 epochs, 10,000 examples). LoRA r 32, alpha 64 (the guide uses alpha = r = 16; kept alpha = 2r, guarded by early stopping), dropout 0.1.
+- Open Minor findings from QA round 2: QA-009 (author-only remote URL) and QA-010 (`docs/dataset.md` says about 5 correct pairs are dropped by the ratio rule; QA counts 10–12). QA-011 (split wording in the notebook) is fixed.
+- Belebele questions (untoned) are not trained on; "All (toned)" is the headline score. See `docs/dataset.md`.
+- F1b (Google Translate extra) still waits for an API key.
