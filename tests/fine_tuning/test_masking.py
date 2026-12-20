@@ -1,4 +1,4 @@
-"""Loss masking with the real Gemma 4 tokenizer: labels are -100 everywhere except the
+"""Loss masking with the real Gemma 3 tokenizer: labels are -100 everywhere except the
 Yorùbá target and its end-of-turn token.
 
 Needs transformers, datasets and the tokenizer files from the Hugging Face Hub, but
@@ -10,6 +10,8 @@ import pytest
 pytest.importorskip("transformers")
 pytest.importorskip("datasets")
 
+from gated import from_hub
+
 from src.fine_tuning.data import prepare_splits
 from src.fine_tuning.features import (
     END_OF_TURN,
@@ -20,17 +22,14 @@ from src.fine_tuning.features import (
     tokenize_pair,
 )
 
-MODEL_ID = "google/gemma-4-E4B-it"
+MODEL_ID = "google/gemma-3-4b-it"
 
 
 @pytest.fixture(scope="module")
 def tokenizer():
     from transformers import AutoTokenizer
 
-    try:
-        return AutoTokenizer.from_pretrained(MODEL_ID)
-    except OSError as error:
-        pytest.skip(f"tokenizer not available: {error}")
+    return from_hub(lambda: AutoTokenizer.from_pretrained(MODEL_ID))
 
 
 @pytest.fixture(scope="module")
@@ -70,7 +69,7 @@ def test_only_target_and_end_token_are_unmasked(tokenizer, train_rows) -> None:
 
 def test_prompt_comes_from_chat_template_and_ends_at_model_turn(tokenizer) -> None:
     text = prompt_text(tokenizer, "Hello", "Mathematics")
-    assert text.startswith("<bos>") and text.endswith("<|turn>model\n")
+    assert text.startswith("<bos>") and text.endswith("<start_of_turn>model\n")
 
 
 def test_no_row_is_truncated_or_dropped(tokenizer, train_rows) -> None:

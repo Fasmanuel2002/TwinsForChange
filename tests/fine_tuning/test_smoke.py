@@ -1,11 +1,13 @@
-"""CPU smoke test of the whole fine-tuning pipeline on a tiny random Gemma 4 model.
+"""CPU smoke test of the whole fine-tuning pipeline on a tiny random Gemma 3 model.
 
-Uses the real Gemma 4 tokenizer and chat template (google/gemma-4-E4B-it), the
-real Gemma 4 config and model classes with tiny sizes, and 32 rows of the real
+Uses the real Gemma 3 tokenizer and chat template (google/gemma-3-4b-it), the
+real Gemma 3 config and model classes with tiny sizes, and 32 rows of the real
 dataset: format → tokenize → mask → LoRA → a few train steps → eval → save → reload.
 
 Needs torch>=2.6, so it is skipped on the Intel Mac and runs in GitHub Actions
-(.github/workflows/fine_tuning.yml), after the dataset has been built.
+(.github/workflows/fine_tuning.yml), after the dataset has been built. The tokenizer
+is gated: without HF_TOKEN the download fails and so does this test (it never skips
+for that reason).
 """
 
 import importlib.util
@@ -21,43 +23,39 @@ pytestmark = pytest.mark.skipif(
 PER_CATEGORY = {"train": 4, "validation": 2, "test": 2}  # 4 categories -> 32 rows
 
 
-def tiny_gemma4():
-    """Random Gemma 4 with a 4-layer language model (2 KV-shared layers) and a
-    1-layer vision tower that uses Gemma4ClippableLinear."""
+def tiny_gemma3():
+    """Random Gemma 3 with a 2-layer language model (real 262,208-token vocabulary)
+    and a 1-layer SigLIP vision tower, which also has q/k/v_proj."""
     import torch
     from transformers import (
-        Gemma4Config,
-        Gemma4ForConditionalGeneration,
-        Gemma4TextConfig,
-        Gemma4VisionConfig,
+        Gemma3Config,
+        Gemma3ForConditionalGeneration,
+        Gemma3TextConfig,
+        SiglipVisionConfig,
     )
 
     torch.manual_seed(0)
-    text = Gemma4TextConfig(
+    text = Gemma3TextConfig(
         hidden_size=64,
         intermediate_size=128,
-        num_hidden_layers=4,
+        num_hidden_layers=2,
         num_attention_heads=2,
         num_key_value_heads=1,
         head_dim=16,
-        global_head_dim=32,
-        hidden_size_per_layer_input=8,
-        num_kv_shared_layers=2,
-        layer_types=["sliding_attention", "full_attention"] * 2,
+        query_pre_attn_scalar=16,
+        layer_types=["sliding_attention", "full_attention"],
         sliding_window=32,
-        final_logit_softcapping=30.0,
     )
-    vision = Gemma4VisionConfig(
+    vision = SiglipVisionConfig(
         hidden_size=32,
         intermediate_size=64,
         num_hidden_layers=1,
         num_attention_heads=2,
-        num_key_value_heads=2,
-        head_dim=16,
-        use_clipped_linears=True,
+        image_size=32,
+        patch_size=8,
     )
-    config = Gemma4Config(text_config=text, vision_config=vision, audio_config=None)
-    return Gemma4ForConditionalGeneration(config)
+    config = Gemma3Config(text_config=text, vision_config=vision, mm_tokens_per_image=4)
+    return Gemma3ForConditionalGeneration(config)
 
 
 def small_splits() -> pd.DataFrame:
@@ -105,7 +103,7 @@ def test_pipeline_end_to_end(tmp_path: Path) -> None:
     assert len(rows) == 32
     train, validation, test = (rows[rows["split"] == s] for s in PER_CATEGORY)
 
-    # format, tokenize, mask: labels are exactly the Yorùbá tokens + <turn|>
+    # format, tokenize, mask: labels are exactly the Yorùbá tokens + <end_of_turn>
     train_examples = tokenize_frame(tokenizer, train)
     validation_examples = tokenize_frame(tokenizer, validation)
     for example, yoruba in zip(train_examples, train["yoruba"], strict=True):
@@ -120,7 +118,7 @@ def test_pipeline_end_to_end(tmp_path: Path) -> None:
         assert "Category: " in tokenizer.decode(example["input_ids"][:prompt_len])
 
     # LoRA on a saved tiny base model, so the reload starts from the same weights
-    tiny_gemma4().save_pretrained(tmp_path / "base")
+    tiny_gemma3().save_pretrained(tmp_path / "base")
     model = add_lora(
         load_base_model(str(tmp_path / "base"), dtype=torch.float32, device_map=None),
         lora_config(),
@@ -135,7 +133,14 @@ def test_pipeline_end_to_end(tmp_path: Path) -> None:
         "up_proj",
         "down_proj",
     }
-    assert any(type(m).__name__ == "Gemma4ClippableLinear" for m in model.modules())
+    vision_q = [
+        m
+        for n, m in model.named_modules()
+        if "vision_tower" in n and n.endswith("q_proj")
+    ]
+    assert vision_q and not any(hasattr(m, "lora_A") for m in vision_q), (
+        "LoRA reached the vision tower"
+    )
     frozen = model.get_base_model().lm_head.weight.detach().clone()
 
     # a few training steps with evaluation, checkpointing and best-model reload

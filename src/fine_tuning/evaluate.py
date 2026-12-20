@@ -9,7 +9,7 @@
   is reported too and is the headline score.
 
 The baseline is the same model with the adapter switched off
-(`with model.disable_adapter(): ...`), i.e. the original Gemma 4 E4B, on the same
+(`with model.disable_adapter(): ...`), i.e. the original Gemma 3 4B, on the same
 rows and the same prompt.
 """
 

@@ -32,8 +32,8 @@
 - Production: Gemma on a RunPod serverless endpoint. Ollama on the VPS only serves `bge-m3`.
 
 ### Fine-tuning (`src/fine_tuning/`, Colab notebook)
-- LoRA fine-tune of Gemma 4 E4B (`google/gemma-4-E4B-it`) for English-Yorùbá translation.
-- PyTorch, Hugging Face Transformers (a version that supports Gemma 4), PEFT, `datasets`, and sacreBLEU (BLEU and chrF++).
+- LoRA fine-tune of Gemma 3 4B (`google/gemma-3-4b-it`, the same model the app runs as `gemma3:4b`) for English-Yorùbá translation. The checkpoint is gated: accept the Gemma licence on Hugging Face and pass the token as `HF_TOKEN` (Colab secret, GitHub Actions secret).
+- PyTorch, Hugging Face Transformers (a version that supports Gemma 3), PEFT, `datasets`, and sacreBLEU (BLEU and chrF++).
 - Runs on Google Colab with an NVIDIA A100 80GB, in bfloat16. Checkpoints and the adapter are saved to Google Drive.
 - Fine-tuning dependencies go in a separate uv dependency group (`finetune`), never in the main dependencies, so the production image does not include PyTorch. In Colab they are installed with pinned `pip install`.
 

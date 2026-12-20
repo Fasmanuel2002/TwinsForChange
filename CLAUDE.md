@@ -1,7 +1,7 @@
 # Twins for Change: LoRA fine-tuning session (Hack4Edu 2026)
 
 ## Goal
-Fine-tune Gemma 4 E4B (`google/gemma-4-E4B-it`) with LoRA so it translates English → Yorùbá better than the base model, measured with chrF++ and BLEU on a held-out test set. Training runs on Google Colab with an NVIDIA A100 80GB.
+Fine-tune Gemma 3 4B (`google/gemma-3-4b-it`, the model the app runs as `gemma3:4b` in Ollama) with LoRA so it translates English → Yorùbá better than the base model, measured with chrF++ and BLEU on a held-out test set. Training runs on Google Colab with an NVIDIA A100 80GB.
 
 ## Agents (sequential)
 CLAUDE.md → translator → developer → qa-engineer → developer (fix) → qa-engineer …

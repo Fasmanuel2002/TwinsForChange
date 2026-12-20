@@ -27,24 +27,24 @@
     "id": "F3",
     "name": "Prompt formatting with the chat template, NFC, stratified leak-free splits, loss masking",
     "owner": "developer",
-    "status": "pass",
-    "evidence": "src/fine_tuning/data.py (pandas only) + features.py. Checked on the real CSV: grouped (shared English/Yorùbá, NFC+lowercase+whitespace) stratified split 7,040/880/880, deterministic across runs, every repeated English (36 rows) and Yorùbá (16 rows) key sits in one split; train-only extra drops val/test overlaps (fake extra: 2 of 3 dropped). With the real transformers 5.27.1 tokenizer (scratch venv, no torch): prompt `<bos><|turn>user\\n...<turn|>\\n<|turn>model\\n`, target `{yoruba}<turn|>` (id 106), labels -100 on the prompt; separate prompt/target tokenisation equals joint tokenisation on 500 rows; longest pair 880 tokens (MAX_LENGTH 1024 drops none). The torch collator (pad_batch) only runs in the CI smoke test. Round 2 (QA-001, QA-002, QA-007): 45 noisy pairs dropped before the split (41 with YO/EN char ratio outside 0.4-2.5, 4 known misaligned); untoned Belebele questions dropped from train only (0 / 90 / 90); split now 6,283 / 876 / 876, deterministic, tests/fine_tuning/check_dataset.py: all blocking checks passed (0 leaks under exact, normalised and diacritic-stripped keys). features.py imports torch lazily (pad_batch only) and transformers for type hints only, so the prompt/masking code imports without torch.",
+    "status": "not-started",
+    "evidence": "Gemma 3 developer pass 2026-12-20 (base model google/gemma-3-4b-it, loaded with Gemma3ForConditionalGeneration). features.py now ends the target with <end_of_turn> (id 106). No HF token on this Mac, so Google's gated tokenizer was not downloaded; checked instead with the ungated mirror unsloth/gemma-3-4b-it, whose chat_template.json has the same git blob hash as Google's (719b0cd): prompt `<bos><start_of_turn>user\\n...<end_of_turn>\\n<start_of_turn>model\\n`; on all 8,035 rows the unmasked labels decode to Yorùbá + <end_of_turn>; separate prompt/target tokenisation equals joint tokenisation on 500 rows; longest pair 880 tokens (MAX_LENGTH 1024 drops none). Split unchanged (6,283 / 876 / 876). Stays not-started until CI runs the smoke test and test_masking.py with Google's tokenizer (needs the HF_TOKEN secret).",
     "testedAt": "2026-12-20"
   },
   {
     "id": "F4",
-    "name": "LoRA r=32 on language-model layers, base frozen, clipping wrapper kept",
+    "name": "LoRA r=32 on the language-model layers only (not the vision tower or projector), base frozen",
     "owner": "developer",
     "status": "not-started",
-    "evidence": "Written (src/fine_tuning/lora.py): r=32, alpha=64, dropout=0.1, regex target `.*language_model\\..*\\.(q|k|v|o|gate|up|down)_proj` (PEFT 0.22's own gemma4 default style, Google's Gemma 4 LoRA guide); check_lora asserts only lora_A/B trainable, adapters only under language_model, Gemma4ClippableLinear.linear untouched, A=(r, in) and B=(out, r) read from the model. Checked against transformers 5.27.1 / PEFT 0.22.0 source only; needs torch, so it awaits the first CI run (F8). Round 2 (QA-006): check_lora also asserts every decoder layer is adapted (7 projections, 5 on KV-shared layers, count equal to num_kv_shared_layers) and that the trainable count equals sum r*(in+out); prints the coverage (E4B expected: 258 modules, 42 layers, 69,763,072).",
-    "testedAt": ""
+    "evidence": "Gemma 3 developer pass 2026-12-20 (base model google/gemma-3-4b-it, loaded with Gemma3ForConditionalGeneration). lora.py: Gemma 4 logic removed (clipping wrapper, KV-shared layers); same regex on `language_model` (the SigLIP tower also has q/k/v_proj; PEFT 0.22.0 has no gemma3 default). check_lora expects all 7 projections on every layer. Expected from the gemma-3-4b config (34 layers, hidden 2560, intermediate 10240, 8 x 256 query, 4 x 256 KV): 238 modules, 32 x (in+out) = 1,753,088 per layer, 59,604,992 trainable; computed config-only with the regex (no SigLIP module matched). Not run with torch yet: CI.",
+    "testedAt": "2026-12-20"
   },
   {
     "id": "F5",
     "name": "Training loop: bf16, gradient checkpointing, early stopping, best checkpoint on validation",
     "owner": "developer",
     "status": "not-started",
-    "evidence": "Written (src/fine_tuning/train.py): Trainer with bf16, activation_checkpointing (transformers 5 name of gradient checkpointing), lr 2e-4 cosine, warmup 5%, effective batch 16, max 3 epochs, eval+save every 100 steps, EarlyStoppingCallback(patience=3), load_best_model_at_end on eval_loss; loss curves. Awaits the first CI run (F8).",
+    "evidence": "Gemma 3 developer pass 2026-12-20 (base model google/gemma-3-4b-it, loaded with Gemma3ForConditionalGeneration). train.py unchanged in code; hyperparameters re-checked against Google's Gemma 3 QLoRA guide (generative-ai-docs a9eff8c576: lr 2e-4, 3 epochs, 10,000 examples). Not run yet: CI smoke test, then Colab.",
     "testedAt": ""
   },
   {
@@ -52,7 +52,7 @@
     "name": "Evaluation: sacreBLEU, chrF++, token accuracy, per category, baseline vs fine-tuned",
     "owner": "developer",
     "status": "not-started",
-    "evidence": "Written (src/fine_tuning/evaluate.py): greedy generation, sacreBLEU corpus BLEU + chrF++ (word_order=2), teacher-forced loss and token accuracy on Yorùbá tokens, per group + All, baseline = same model under disable_adapter(), comparison table and 5 examples per group. sacreBLEU calls checked locally; the rest awaits the first CI run (F8). Round 2 (QA-001, QA-005): adds an 'All (toned)' row without the untoned questions; prints sacreBLEU signatures (metric_signatures); loss and token accuracy labelled '(diagnostic)' in the comparison table.",
+    "evidence": "Gemma 3 developer pass 2026-12-20 (base model google/gemma-3-4b-it, loaded with Gemma3ForConditionalGeneration). evaluate.py unchanged except the docstring. Not run yet: CI smoke test, then Colab.",
     "testedAt": ""
   },
   {
@@ -60,15 +60,15 @@
     "name": "Colab notebook notebooks/fine_tuning.ipynb that only calls src/fine_tuning",
     "owner": "developer",
     "status": "not-started",
-    "evidence": "Written (notebooks/fine_tuning.ipynb, 25 cells, only calls src/fine_tuning): mounts Drive, clones the public repo (Fasmanuel2002/TwinsForChange, branch feat/fine-tuning), pinned %pip install, builds the dataset, SMOKE_TEST flag, print_trainable_parameters, loss curves, results table, 5 examples per group, adapter + LICENSE_NOTE.txt on Drive, reload check. No /Users paths or tokens. Needs the branch pushed and a run on the Colab A100 by the author. Round 2 (QA-003, QA-004, QA-005, QA-008, QA-009): asserts an A100 and prints GPU memory; resumes from the last Drive checkpoint (get_last_checkpoint + resume_from_checkpoint); notes on diagnostics, uncleaned baseline and small-group noise; frees the first model before the reload check. test_notebook.py: 5 passed.",
+    "evidence": "Gemma 3 developer pass 2026-12-20 (base model google/gemma-3-4b-it, loaded with Gemma3ForConditionalGeneration). Notebook: Gemma 3 text, HF login from the Colab secret HF_TOKEN (google.colab.userdata), expected 238 modules / 59,604,992 parameters, QA-011 split wording fixed. Waiting for CI and the author's Colab A100 run.",
     "testedAt": ""
   },
   {
     "id": "F8",
-    "name": "CPU smoke test of the whole pipeline on a tiny Gemma 4 model, run by GitHub Actions (.github/workflows/fine_tuning.yml) because torch>=2.6 has no Intel-Mac wheels",
+    "name": "CPU smoke test of the whole pipeline on a tiny Gemma 3 model, run by GitHub Actions (.github/workflows/fine_tuning.yml) because torch>=2.6 has no Intel-Mac wheels",
     "owner": "developer",
     "status": "not-started",
-    "evidence": "Written, awaiting first CI run: tests/fine_tuning/test_smoke.py (tiny random Gemma4ForConditionalGeneration from the real config classes with a clippable vision tower, real tokenizer, 32 real rows: format -> tokenize -> mask -> LoRA -> 4 train steps with eval/checkpoints -> eval vs baseline -> save -> reload, same greedy output) and .github/workflows/fine_tuning.yml (uv sync --locked, ruff, torch import check, build_dataset, pytest). Locally it skips (no torch). google/gemma-4-E4B-it is not gated (HF API: gated=False, Apache-2.0), so CI needs no HF_TOKEN.",
+    "evidence": "Gemma 3 developer pass 2026-12-20 (base model google/gemma-3-4b-it, loaded with Gemma3ForConditionalGeneration). test_smoke.py uses a tiny random Gemma3ForConditionalGeneration (2 text layers, real 262,208 vocab, 1-layer SigLIP tower; config builds without torch) and asserts the vision tower has no adapter. Workflow passes secrets.HF_TOKEN to the token check and tests; the job fails with an error if the secret is missing or cannot reach the gated repo. Not run yet: needs the secret and a push.",
     "testedAt": ""
   },
   {
@@ -76,7 +76,7 @@
     "name": "QA verdict PASS in qa/fine_tuning_qa_report.md",
     "owner": "qa-engineer",
     "status": "pass",
-    "evidence": "QA round 2 (qa/fine_tuning_qa_report.md): 0 Blocker, 0 Major, 3 Minor open (QA-009 author-only remote URL; QA-010 docs/dataset.md:95 says ~5 correct pairs dropped, QA counts 10-12; QA-011 notebook cell 9 says 80/10/10, real split 6,283/876/876). Provisional: torch checks (LoRA, training, smoke, metrics) not run until CI and Colab. ruff clean; pytest 6 passed, 4 skipped.",
+    "evidence": "QA round 4 (Gemma 3 4B): 0 Blocker, 0 Major. Open Minor: QA-010 (docs/dataset.md:95 count), QA-013 (alpha 64 vs the guide's 16, documented), QA-014 (evaluate.py sets padding_side globally). QA-009 and QA-011 are closed: the TwinsForChange URL resolves to the pushed branch (git ls-remote), and notebook line 140 gives the real 6,283/876/876. Provisional: torch tests wait for CI with a licensed HF_TOKEN.",
     "testedAt": "2026-12-20"
   }
 ]

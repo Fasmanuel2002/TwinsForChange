@@ -2,14 +2,18 @@
 early stopping on validation loss, best checkpoint kept and reloaded at the end.
 
 Hyperparameters (dataset: ~6,300 training pairs):
-- learning rate 2e-4, cosine schedule, 5% warmup, weight decay 0.01, max grad norm 1.0,
-  effective batch 16: Google's Gemma 4 LoRA fine-tuning guide
-  (ai.google.dev/gemma/docs/core/huggingface_text_finetune_qlora, now gemma.ai/tuning/qlora),
-  which uses 2e-4 with batch 2 x 8 accumulation and the same scale alpha/r = 2.
-- epochs: that guide trains 1 epoch on ~1,000 examples and suggests 2 for stronger
-  adherence. Here 3 epochs is only an upper bound (~1,180 optimizer steps): the
-  validation loss is checked every 100 steps, training stops after 3 checks without
-  improvement, and the checkpoint with the lowest validation loss is restored.
+- learning rate 2e-4 and at most 3 epochs: Google's Gemma 3 QLoRA guide
+  ("Fine-Tune Gemma using Hugging Face Transformers and QLoRA", Gemma 3 version:
+  github.com/google/generative-ai-docs, commit a9eff8c576,
+  site/en/gemma/docs/core/huggingface_text_finetune_qlora.ipynb) trains gemma-3-4b
+  with LoRA at 2e-4 for 3 epochs on 10,000 examples, a dataset of the same size.
+- That guide uses effective batch 4, a constant schedule, 3% warmup and max grad
+  norm 0.3. Here: effective batch 16 (8 x 2 accumulation, fits easily on an A100 80GB
+  in bf16 and gives smoother steps), cosine schedule, 5% warmup, weight decay 0.01,
+  max grad norm 1.0 (the Trainer default).
+- 3 epochs is only an upper bound (~1,180 optimizer steps): the validation loss is
+  checked every 100 steps, training stops after 3 checks without improvement, and the
+  checkpoint with the lowest validation loss is restored.
 """
 
 from collections.abc import Callable
