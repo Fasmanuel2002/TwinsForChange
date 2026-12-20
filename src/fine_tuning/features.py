@@ -1,13 +1,16 @@
 """Prompt formatting, tokenisation and loss masking.
 
-Each pair becomes one chat turn built with the tokenizer's own chat template:
+Each pair becomes one chat turn built with the tokenizer's own (Gemma 3) chat template:
 
-    <bos><|turn>user
+    <bos><start_of_turn>user
     Translate the following text from English to Yorùbá.
     Category: Mathematics
-    English: ...<turn|>
-    <|turn>model
-    {Yorùbá}<turn|>
+    English: ...<end_of_turn>
+    <start_of_turn>model
+    {Yorùbá}<end_of_turn>
+
+Gemma 3 has no system role (its template folds a system message into the first user
+turn), so the instruction is written in the user turn.
 
 The category is plain text in the prompt (no new tokens, no embedding resize).
 Labels are -100 on the prompt and on padding, so the loss only counts the
@@ -29,7 +32,7 @@ if TYPE_CHECKING:
     from transformers import PreTrainedTokenizerBase
 
 IGNORE_INDEX = -100
-END_OF_TURN = "<turn|>"  # Gemma 4 `eot_token` (tokenizer_config.json)
+END_OF_TURN = "<end_of_turn>"  # Gemma 3 end-of-turn token (id 106)
 MAX_LENGTH = 1024  # longest pair in the dataset is 880 tokens
 INSTRUCTION = "Translate the following text from English to Yorùbá."
 
@@ -79,7 +82,7 @@ def tokenize_pair(
     )["input_ids"]
     assert prompt_ids[0] == tokenizer.bos_token_id, "prompt must start with <bos>"
     assert target_ids[-1] == tokenizer.convert_tokens_to_ids(END_OF_TURN), (
-        "target must end with <turn|>"
+        "target must end with <end_of_turn>"
     )
     return {
         "input_ids": prompt_ids + target_ids,

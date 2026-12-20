@@ -79,7 +79,7 @@ Longest rows (EN + YO chars): one Belebele passage (2,608), then two MAFAND sent
 | Belebele (test set, incl. FLORES passages) | CC BY-SA 4.0 (share-alike) | <https://huggingface.co/datasets/facebook/belebele>, <https://github.com/facebookresearch/belebele#license> |
 | GSM8K (F1b only) | MIT | <https://huggingface.co/datasets/openai/gsm8k> |
 
-**Non-commercial:** MAFAND is 74% of the rows and is CC BY-NC 4.0. An adapter trained on it should be treated as non-commercial (fine for Hack4Edu; check before any commercial use). Belebele is share-alike: a redistributed copy of this CSV must stay CC BY-SA.
+**Non-commercial:** MAFAND is 74% of the rows and is CC BY-NC 4.0. An adapter trained on it should be treated as non-commercial (fine for Hack4Edu; check before any commercial use). The base model, `google/gemma-3-4b-it`, is under the [Gemma Terms of Use](https://ai.google.dev/gemma/terms), which also apply to the adapter; `LICENSE_NOTE.txt` next to the adapter records both. Belebele is share-alike: a redistributed copy of this CSV must stay CC BY-SA.
 
 ## Benchmark contamination
 AfriMGSM test, AfriMMLU and Belebele are public benchmarks, and the Belebele passages are FLORES-200 sentences. Once the model is trained on them, its scores on those benchmarks (and on FLORES-200) are no longer clean. Do not quote them as external benchmark results.
@@ -99,4 +99,4 @@ AfriMGSM test, AfriMMLU and Belebele are public benchmarks, and the Belebele pas
 - Result (train / validation / test): Translation 5,204 / 651 / 651, Reading comprehension (passages) 390 / 49 / 49, Reading comprehension (untoned questions) 0 / 90 / 90, Sciences and humanities 483 / 60 / 60, Mathematics 206 / 26 / 26. Total 6,283 / 876 / 876.
 - The prompt says `Category: Reading comprehension` for both passages and questions. The **Reading comprehension** score is the passages only. The evaluation also reports **All (toned)**, which leaves out the untoned questions; it is the headline score, because **All** mixes two spelling styles.
 - The optional Google-Translate extra is appended to train only. Any extra row whose normalised English or Yorùbá appears in validation or test is dropped. `assert_no_leak` checks both rules.
-- Max length 1,024 tokens: the longest pair is 880 tokens with the Gemma 4 tokenizer, so no row is dropped. Yorùbá is about 1.8 characters per token, English about 4.6.
+- Max length 1,024 tokens: the longest pair is 880 tokens with the Gemma 3 tokenizer (prompt, Yorùbá and `<end_of_turn>`), so no row is dropped. Yorùbá is about 1.8 characters per token, English about 4.7.

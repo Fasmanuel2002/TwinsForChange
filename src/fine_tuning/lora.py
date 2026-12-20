@@ -1,13 +1,19 @@
-"""Gemma 4 E4B loading, LoRA adapters on the language model, saving and reloading.
+"""Gemma 3 4B loading, LoRA adapters on the language model, saving and reloading.
+
+`google/gemma-3-4b-it` is multimodal: a SigLIP vision tower, a projector
+(`multi_modal_projector`, a bare weight matrix, no nn.Linear) and the Gemma 3
+language model. It is loaded with `Gemma3ForConditionalGeneration`, the class named
+in the checkpoint's config.json and the one that `AutoModelForCausalLM` and
+`AutoModelForImageTextToText` both resolve to for `gemma3` in transformers 5.27.1.
+The text-only `Gemma3ForCausalLM` would name the modules differently, so an adapter
+trained on it would not attach to the full model.
 
 LoRA targets the seven projections of the text decoder only, through a regex on
-`language_model`. This follows PEFT's own default for `gemma4`
-(`.*language_model\\..*\\.(q_proj|v_proj)`, peft/utils/constants.py) and Google's
-Gemma 4 LoRA guide (q/k/v/o/gate/up/down, vision and audio towers excluded).
-The vision and audio towers use `Gemma4ClippableLinear`, a wrapper that clamps
-the input and output of an inner `nn.Linear`. They are not targeted, so no
-adapter is ever attached inside the wrapper and the clipping is never bypassed;
-`check_lora` asserts this.
+`language_model`: the SigLIP tower also has q/k/v_proj, so bare names would adapt it
+too, and PEFT 0.22.0 has no default targets for `gemma3` (only for `gemma3_text`).
+Google's Gemma 3 QLoRA guide uses the same q/k/v/o/gate/up/down set (`all-linear`).
+The checkpoint is gated: the Hugging Face token comes from the `HF_TOKEN` environment
+variable or a prior `huggingface_hub.login`, never from the code.
 """
 
 import re
@@ -18,17 +24,16 @@ import pandas as pd
 import torch
 from peft import LoraConfig, PeftModel, get_peft_model
 from transformers import (
-    AutoModelForMultimodalLM,
     AutoTokenizer,
+    Gemma3ForConditionalGeneration,
     PreTrainedModel,
     PreTrainedTokenizerBase,
 )
 
-MODEL_ID = "google/gemma-4-E4B-it"
+MODEL_ID = "google/gemma-3-4b-it"
 LORA_TARGETS = (
     r".*language_model\..*\.(q_proj|k_proj|v_proj|o_proj|gate_proj|up_proj|down_proj)"
 )
-CLIPPABLE = "Gemma4ClippableLinear"
 PROJECTIONS = {
     "q_proj",
     "k_proj",
@@ -38,13 +43,11 @@ PROJECTIONS = {
     "up_proj",
     "down_proj",
 }
-# KV-shared layers reuse an earlier layer's keys and values, so they have no k/v_proj.
-KV_SHARED_PROJECTIONS = PROJECTIONS - {"k_proj", "v_proj"}
 LAYER = re.compile(r"\.language_model\.layers\.(\d+)\.")
 
 
 def load_tokenizer(model_id: str = MODEL_ID) -> PreTrainedTokenizerBase:
-    """The Gemma 4 tokenizer (it carries the chat template)."""
+    """The Gemma 3 tokenizer (it carries the chat template)."""
     return AutoTokenizer.from_pretrained(model_id)
 
 
@@ -53,8 +56,8 @@ def load_base_model(
     dtype: torch.dtype = torch.bfloat16,
     device_map: str | None = "auto",
 ) -> PreTrainedModel:
-    """Gemma 4 E4B as on the model card (`AutoModelForMultimodalLM`), in bfloat16."""
-    return AutoModelForMultimodalLM.from_pretrained(
+    """Gemma 3 4B (vision tower + language model) in bfloat16."""
+    return Gemma3ForConditionalGeneration.from_pretrained(
         model_id, dtype=dtype, device_map=device_map
     )
 
@@ -64,7 +67,8 @@ def lora_config(
 ) -> LoraConfig:
     """LoRA on the language-model projections.
 
-    r=32 with alpha=64 is in Google's recommended range for r=32 (alpha 32 or 64).
+    alpha = 2r is the common LoRA scaling; Google's Gemma 3 guide uses alpha = r = 16,
+    so the update here is larger, and early stopping on validation loss guards it.
     lora_dropout=0.1 is the QLoRA paper's value for models up to 13B parameters.
     """
     return LoraConfig(
@@ -85,13 +89,14 @@ def add_lora(model: PreTrainedModel, config: LoraConfig) -> PeftModel:
 
 
 def check_lora(model: PeftModel, r: int) -> pd.DataFrame:
-    """Assert that only A/B are trainable, adapters sit only in the language model,
-    clippable linears are untouched, A is (r × in), B is (out × r), every decoder
-    layer is adapted (all 7 projections, or 5 on KV-shared layers) and the trainable
-    count is r × (in + out) summed over the adapted modules.
+    """Assert that only A/B are trainable, adapters sit only in the language model
+    (not the vision tower or the projector), A is (r × in), B is (out × r), every
+    decoder layer has all 7 projections adapted and the trainable count is
+    r × (in + out) summed over the adapted modules.
 
-    Prints the coverage (for E4B: 258 modules on 42 layers, 69,763,072 parameters)
-    and returns one row per distinct (projection, A shape, B shape), with the count.
+    Prints the coverage (for gemma-3-4b-it: 238 modules on 34 layers, 59,604,992
+    parameters) and returns one row per distinct (projection, A shape, B shape),
+    with the count.
     """
     trainable = [name for name, p in model.named_parameters() if p.requires_grad]
     assert trainable, "no trainable parameters"
@@ -102,10 +107,6 @@ def check_lora(model: PeftModel, r: int) -> pd.DataFrame:
     rows = []
     per_layer: dict[int, set[str]] = {}
     for name, module in model.named_modules():
-        if type(module).__name__ == CLIPPABLE:
-            assert type(module.linear) is torch.nn.Linear, (
-                f"LoRA inside clipping wrapper: {name}"
-            )
         if not hasattr(module, "lora_A") or "default" not in module.lora_A:
             continue
         assert ".language_model." in name, f"LoRA outside the language model: {name}"
@@ -142,22 +143,13 @@ def check_lora(model: PeftModel, r: int) -> pd.DataFrame:
 
 
 def check_layer_coverage(model: PeftModel, per_layer: dict[int, set[str]]) -> None:
-    """Every decoder layer is adapted: all 7 projections, or 5 on the KV-shared layers."""
-    text_config = model.get_base_model().config.get_text_config()
-    n_layers = text_config.num_hidden_layers
+    """Every decoder layer is adapted, with all 7 projections."""
+    n_layers = model.get_base_model().config.get_text_config().num_hidden_layers
     assert set(per_layer) == set(range(n_layers)), (
         f"adapted layers {sorted(per_layer)} != 0..{n_layers - 1}"
     )
-    bad = {
-        i: p
-        for i, p in per_layer.items()
-        if p not in (PROJECTIONS, KV_SHARED_PROJECTIONS)
-    }
+    bad = {i: p for i, p in per_layer.items() if p != PROJECTIONS}
     assert not bad, f"unexpected projections per layer: {bad}"
-    shared = sum(p == KV_SHARED_PROJECTIONS for p in per_layer.values())
-    assert shared == text_config.num_kv_shared_layers, (
-        f"{shared} layers without k/v_proj, config says {text_config.num_kv_shared_layers}"
-    )
 
 
 def save_adapter(
@@ -171,15 +163,19 @@ def save_adapter(
 
 
 def licence_note() -> str:
-    """Base model, library versions and the non-commercial terms of the training data."""
+    """Base model terms, library versions and the non-commercial terms of the data."""
     versions = ", ".join(f"{p} {version(p)}" for p in ["torch", "transformers", "peft"])
     return (
         f"LoRA adapter for {MODEL_ID} (English -> Yoruba translation).\n"
         f"Libraries: {versions}.\n\n"
         "NON-COMMERCIAL USE ONLY. The training data includes MAFAND-MT (CC BY-NC 4.0, "
         "74% of the rows), so this adapter must not be used commercially.\n"
-        "Other sources: AfriMGSM and AfriMMLU (Apache-2.0), Belebele (CC BY-SA 4.0). "
-        "The base model is Apache-2.0. Details: docs/dataset.md in the repository.\n"
+        "Base model: Gemma 3, provided under and subject to the Gemma Terms of Use "
+        "(https://ai.google.dev/gemma/terms) and the Gemma Prohibited Use Policy "
+        "(https://ai.google.dev/gemma/prohibited_use_policy); they apply to this "
+        "adapter and to anything built with it.\n"
+        "Other data sources: AfriMGSM and AfriMMLU (Apache-2.0), Belebele "
+        "(CC BY-SA 4.0). Details: docs/dataset.md in the repository.\n"
     )
 
 

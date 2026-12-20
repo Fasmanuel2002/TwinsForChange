@@ -1,6 +1,8 @@
 # CPU smoke test of the LoRA fine-tuning pipeline (tests/fine_tuning).
-# Runs here because torch>=2.6 has no Intel-Mac wheels. google/gemma-4-E4B-it is
-# not gated, so no Hugging Face token is needed.
+# Runs here because torch>=2.6 has no Intel-Mac wheels. google/gemma-3-4b-it is
+# gated: the tokenizer download needs the repository secret HF_TOKEN (a read token of
+# an account that accepted the Gemma licence). Without it the job fails on purpose,
+# because tests that skip without the tokenizer would otherwise look green.
 name: fine-tuning
 
 on:
@@ -26,5 +28,16 @@ jobs:
         run: uv run --group finetune python -c "import torch, transformers, peft; print(torch.__version__, transformers.__version__, peft.__version__)"
       - name: Build the dataset (downloads from Hugging Face and GitHub)
         run: uv run python -m src.fine_tuning.build_dataset
+      - name: Check the Hugging Face token (gated Gemma 3 tokenizer)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "::error::Repository secret HF_TOKEN is not set; google/gemma-3-4b-it is gated."
+            exit 1
+          fi
+          uv run --group finetune python -c "from huggingface_hub import hf_hub_download; hf_hub_download('google/gemma-3-4b-it', 'tokenizer_config.json'); print('gated tokenizer reachable')"
       - name: Tests
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: uv run --group finetune pytest tests/fine_tuning -q -rs
