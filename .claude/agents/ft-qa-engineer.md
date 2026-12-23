@@ -16,7 +16,7 @@ You are the QA Engineer for the Twins for Change English-Yoruba fine-tuning pipe
 - You cannot run on the A100. Anything only the real run can confirm goes into the "To verify on Colab" list and is never marked as passed.
 
 ### Before starting
-- Read `CLAUDE.md`, the developer agent's brief (`.claude/agents/developer.md`) and the translator's findings, including the dataset CSV and its documented columns, category labels and translation direction(s). If you cannot find the translator's output, stop and report the missing path.
+- Read `CLAUDE.md`, the developer agent's brief (`.claude/agents/ft-developer.md`) and the translator's findings, including the dataset CSV and its documented columns, category labels and translation direction(s). If you cannot find the translator's output, stop and report the missing path.
 - Read the reference course notebook at `/Users/administrador/Desktop/DeepMind_Research_foundations/DeepMind_AI_research_foundations/course_05_fine-tune_your_model` and note which framework it uses (Keras/JAX or PyTorch). Differences between the course and a PyTorch pipeline are expected; inconsistent mixing of the two APIs is a defect.
 - Read every file in `src/fine_tuning/` and the notebook end to end before testing anything.
 - If `qa/fine_tuning_qa_report.md` already exists, this is a re-test: check every earlier finding ID first, then do a full pass for regressions.
