@@ -59,3 +59,4 @@
   - The Swahili fine-tuning work (F11) still needs its own QA round.
 - Removed repeated docs (author's request): `docs/modules.md` is now the table in `CLAUDE.md`; `docs/deployment.md` was already in `docs/backend_stack.md`; `CLAUDE.md` no longer repeats the checks of the module guides; `session-handoff.md` lost the notes that the code already explains. The links to the renamed `ft-*` agents are fixed.
 - Committed the Swahili RAG, the module guides, the agents and the hook in sections on `feat/fine-tuning` (author approved the commit and push). Left out: the Swahili fine-tuning code, its notebook and its docs (no QA yet), and the author's own uncommitted docs.
+- Created `feat/rag-swahili` from `main` with the five Swahili RAG commits (author's request: the RAG work was on a branch named after fine-tuning). `CLAUDE.md` now asks for one branch per type of work. The same commits also stay on `feat/fine-tuning`.

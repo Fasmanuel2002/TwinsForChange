@@ -1,7 +1,7 @@
 # Session handoff
 
 ## Next step: Swahili RAG, R4 (author)
-R1 to R3 passed (`qa/rag_swahili_qa_report.md`). Nothing has run yet with the real Qdrant, bge-m3 and Gemma. The code is committed on `feat/fine-tuning`.
+R1 to R3 passed (`qa/rag_swahili_qa_report.md`). Nothing has run yet with the real Qdrant, bge-m3 and Gemma. The code is on `feat/rag-swahili`, ready for a pull request to `main`.
 
 1. **On the work PC:** set `RAG_LANGUAGES=yoruba,swahili` in `.env`, start the backend and send `{"question": "...", "language": "swahili"}` to `POST /ask/rag` at `/docs`. The first start indexes 15,791 Swahili rows, and the app doesn't answer until it finishes.
 2. **A Swahili speaker** checks the sentences listed in the QA report.

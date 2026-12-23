@@ -48,4 +48,4 @@ Both can also write in `qa/`, `docs/`, their module guides and the state files.
 - Don't touch `site/`, `dataset_rag.csv`, `Dockerfile`, `docker-compose.yml`, `Caddyfile` or `.env` unless the author asks.
 - Code a person can read: small functions, type hints, docstrings, clear names. `ruff` must pass.
 - Never commit `data/`, checkpoints, adapters or `.env`.
-- Git: section commits on `feat/fine-tuning` after a QA PASS. Ask before pushing.
+- Git: one branch per type of work (`feat/rag-swahili`, `feat/fine-tuning`), section commits after a QA PASS. Ask before pushing.
