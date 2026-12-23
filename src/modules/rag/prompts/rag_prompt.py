@@ -2,6 +2,7 @@ import logging
 import os
 import re
 from operator import itemgetter
+from typing import TYPE_CHECKING
 
 from dotenv import load_dotenv
 from langchain_core.output_parsers import StrOutputParser
@@ -12,6 +13,9 @@ from langchain_core.vectorstores import VectorStoreRetriever
 from src.modules.rag.retriever.retrieval import get_hybrid_retriever, format_documents
 from src.modules.rag.prompts.router_prompt import classify
 import pymupdf, unicodedata
+
+if TYPE_CHECKING:  # languages.py imports the prompt from this file
+    from src.modules.rag.languages import Language
 
 
 load_dotenv()
@@ -146,21 +150,21 @@ Rules:
 ])
 
 
-def ensure_yoruba_first(response_text: str) -> str:
+def ensure_heading_first(response_text: str, heading: str) -> str:
     """
     Permite que el LLM razone primero en inglés (máxima precisión aritmética en 4B)
-    y reordena las secciones para que la UI muestre SIEMPRE Yorùbá primero e Inglés segundo.
+    y reordena las secciones para que la UI muestre SIEMPRE la sección `heading` (Yorùbá o Swahili) primero e Inglés segundo.
     """
-    en_pattern = r"(### [🇬🇧\s]*Explanation in English[\s\S]*?)(?=### [🇳🇬\s]*Àlàyé ní Èdè Yorùbá|$)"
-    yo_pattern = r"(### [🇳🇬\s]*Àlàyé ní Èdè Yorùbá[\s\S]*?)(?=### [🇬🇧\s]*Explanation in English|$)"
+    en_pattern = rf"(### [🇬🇧\s]*Explanation in English[\s\S]*?)(?=### [🇳🇬\s]*{heading}|$)"
+    local_pattern = rf"(### [🇳🇬\s]*{heading}[\s\S]*?)(?=### [🇬🇧\s]*Explanation in English|$)"
 
     en_match = re.search(en_pattern, response_text)
-    yo_match = re.search(yo_pattern, response_text)
+    local_match = re.search(local_pattern, response_text)
 
-    if en_match and yo_match:
-        yo_block = yo_match.group(1).strip().rstrip("-").strip()
+    if en_match and local_match:
+        local_block = local_match.group(1).strip().rstrip("-").strip()
         en_block = en_match.group(1).strip().rstrip("-").strip()
-        return f"{yo_block}\n\n---\n\n{en_block}"
+        return f"{local_block}\n\n---\n\n{en_block}"
 
     return response_text
 
@@ -177,14 +181,14 @@ def load_pdf(path) -> str:
     return unicodedata.normalize("NFKC", text)
 
 
-def build_rag_chain(retriever: VectorStoreRetriever):
+def build_rag_chain(retriever: VectorStoreRetriever, language: "Language"):
 
     answer_chain = (
         {
             "context": RunnableLambda(lambda x: format_documents(x["docs"])),
             "question": RunnableLambda(lambda x: x["question"]),
-        } | initial_prompt | llm | StrOutputParser()
-        | RunnableLambda(ensure_yoruba_first)
+        } | language.prompt | llm | StrOutputParser()
+        | RunnableLambda(lambda text: ensure_heading_first(text, language.heading))
     )
 
     async def gather_docs(x: dict) -> list:
@@ -205,7 +209,7 @@ def build_rag_chain(retriever: VectorStoreRetriever):
     async def route(inp: dict) -> dict:
         question = unicodedata.normalize("NFC", inp["question"])
         if os.getenv("ROUTER_ENABLED", "0") == "1":
-            decision = await classify(question)
+            decision = await classify(question, language.name)
             if not decision["needs_rag"]:
                 return await ask_general(question)
 

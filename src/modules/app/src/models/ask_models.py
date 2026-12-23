@@ -1,8 +1,11 @@
+from typing import Literal
+
 from pydantic import BaseModel
 
 class AskRequest(BaseModel):
     question : str
     session_id : str | None = None  # set to also search the files uploaded in that session
+    language : Literal["yoruba", "swahili"] = "yoruba"
 
 class AskResponse(BaseModel):
     answer : str

@@ -46,21 +46,41 @@ EXAMPLES = [
     ("¿Qué puedes hacer?", False),
 ]
 
+# Los mismos ejemplos, con swahili donde los otros usan yorùbá.
+SWAHILI_EXAMPLES = [
+    ("Tunde has $200 and spends half on shoes. How much is left?", True),
+    ("Hola, me llamo Manuel, ¿y tú?", False),
+    ("¿Cuánto es 15 por 4?", True),
+    ("¿Quieres una patata?", False),
+    ("Ni kiungo gani kinachodhibiti mwili? A) Ini B) Ubongo C) Moyo", True),
+    ("Write a Python function to sort a list", False),
+    ("Cuéntame sobre el Imperio de Oyó", True),
+    ("Tell me a joke", False),
+    ("Translate to English: Wanafunzi wanafanya kazi pamoja.", True),
+    ("Asante, mwalimu!", False),
+    ("Explícame la fotosíntesis", True),
+    ("¿Quién ganó el último mundial de fútbol?", False),
+    ("What is the capital of Nigeria?", True),
+    ("¿Cómo hago una tortilla de patatas?", False),
+    ("¿Cómo se dice 'buenos días' en suajili?", True),
+    ("¿Qué puedes hacer?", False),
+]
+
 
 def _wrap(question: str) -> str:
     q = question.strip()[:MAX_CHARS].replace("</message>", "")
     return f"Classify this message. Reply with the JSON only.\n<message>\n{q}\n</message>"
 
 
-def build_few_shot() -> list:
+def build_few_shot(examples: list) -> list:
     messages = []
-    for question, needs_rag in EXAMPLES:
+    for question, needs_rag in examples:
         messages.append(HumanMessage(_wrap(question)))
         messages.append(AIMessage(json.dumps({"needs_rag": needs_rag})))
     return messages
 
 
-FEW_SHOT = build_few_shot()
+FEW_SHOT = {"Yorùbá": build_few_shot(EXAMPLES), "Swahili": build_few_shot(SWAHILI_EXAMPLES)}
 
 classifier_llm = ChatOpenAI(
     model=os.environ["LLM_MODEL"],
@@ -87,11 +107,12 @@ def parse(raw: str):
     return value if isinstance(value, bool) else None
 
 
-async def classify(question: str) -> dict:
+async def classify(question: str, language: str) -> dict:
     default = {"needs_rag": True}  # ante cualquier duda, RAG
+    system_prompt = CLASSIFIER_SYSTEM_PROMPT.replace("Yorùbá", language)
     try:
         msg = await classifier_llm.ainvoke(
-            [SystemMessage(CLASSIFIER_SYSTEM_PROMPT), *FEW_SHOT, HumanMessage(_wrap(question))]
+            [SystemMessage(system_prompt), *FEW_SHOT[language], HumanMessage(_wrap(question))]
         )
     except Exception as e:
         logger.warning("router: call failed, using RAG: %r", e)
