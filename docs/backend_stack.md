@@ -19,7 +19,7 @@
 
 ### RAG (`src/modules/rag/`)
 - Orchestration with LangChain (`langchain-openai`, `langchain-ollama`, `langchain-qdrant`, `langchain-community`, `langchain-text-splitters`).
-- Vector database: Qdrant v1.19.1 (`qdrant-client`), collection `hack4edu_collection`, hybrid mode.
+- Vector database: Qdrant v1.19.1 (`qdrant-client`), collection `hack4edu_collection` (Yorùbá) or `hack4edu_swahili`, hybrid mode.
 - Dense embeddings: `bge-m3` through Ollama (1024 dimensions, cosine distance).
 - Sparse embeddings: `Qdrant/bm25` through FastEmbed (IDF modifier).
 - Fusion: Reciprocal Rank Fusion, top 3 documents.
@@ -41,5 +41,6 @@
 - Docker Compose on one OVH VPS: Qdrant, Ollama (for `bge-m3`), the FastAPI app, and Caddy 2.
 - Caddy gives HTTPS for `twinsforchange.com` and `www.twinsforchange.com`, with a 420-second response timeout for slow answers.
 - Dockerfile: multi-stage. `node:22-slim` builds the Angular app, `python:3.13-slim` with uv 0.10.9 runs the backend.
+- The `qdrant_data` volume holds the index and the uploaded files. Don't delete it.
 - Only Caddy is exposed (ports 80 and 443). Qdrant, Ollama and the app listen on `127.0.0.1` only.
 - The author deploys. Agents never deploy or change the VPS, Docker, Caddy, RunPod or DNS settings.
