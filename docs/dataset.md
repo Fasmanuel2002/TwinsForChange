@@ -100,3 +100,19 @@ AfriMGSM test, AfriMMLU and Belebele are public benchmarks, and the Belebele pas
 - The prompt says `Category: Reading comprehension` for both passages and questions. The **Reading comprehension** score is the passages only. The evaluation also reports **All (toned)**, which leaves out the untoned questions; it is the headline score, because **All** mixes two spelling styles.
 - The optional Google-Translate extra is appended to train only. Any extra row whose normalised English or Yorùbá appears in validation or test is dropped. `assert_no_leak` checks both rules.
 - Max length 1,024 tokens: the longest pair is 880 tokens with the Gemma 3 tokenizer (prompt, Yorùbá and `<end_of_turn>`), so no row is dropped. Yorùbá is about 1.8 characters per token, English about 4.7.
+
+## Swahili RAG corpus
+`dataset_rag_swahili.csv` (repository root), built by `notebooks/creation_dataset_rag_swahili.ipynb`. Columns as in `dataset_rag.csv`: `language` (`swa`, or `eng` for GSM8K), `source_dataset`, `search_context`, `pedagogical_answer`. All cells are NFC. It is for the tutor's search, not for training.
+
+| source | rows | dropped | licence |
+|---|---|---|---|
+| AfriMGSM `swa` (train 8, test 250) | 258 | 0 | Apache-2.0 |
+| AfriMMLU `swa` (dev 25, validation 83, test 500) | 608 | 0 | Apache-2.0 |
+| Belebele `swh_Latn` (test) | 900 | 0 | CC BY-SA 4.0 (share-alike) |
+| MAFAND-MT `en-swa` (train) | 6,552 | see below | CC BY-NC 4.0, **non-commercial** |
+| GSM8K `main` (train, English) | 7,473 | 0 | MIT |
+| **Total** | **15,791** | | |
+
+MAFAND: 30,782 pairs read; 987 dropped (445 repeated, 341 untranslated, 201 with a Swahili/English length ratio outside 0.4 to 2.5, 0 empty), checked in that order; 6,552 of the remaining 29,795 sampled with seed 42.
+
+Nothing is corrected. Known noise in the sources: typos in AfriMGSM (for example `wkenye`, and `32 + 42 + 74` for `32 + 42 = 74` in one train solution), and a few MAFAND rows with the Swahili of another sentence (4 sampled rows share their Swahili text with a different English sentence).
