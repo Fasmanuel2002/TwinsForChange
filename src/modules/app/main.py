@@ -13,7 +13,7 @@ from .src.upload_files import upload_route
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.rag_chain = build_rag_runtime()
+    app.state.rag_chains = build_rag_runtime()
     yield
 
 
