@@ -60,7 +60,7 @@
     "name": "Colab notebook notebooks/fine_tuning.ipynb that only calls src/fine_tuning",
     "owner": "developer",
     "status": "not-started",
-    "evidence": "Notebook written for Gemma 3 4B (HF_TOKEN from Colab secrets); its logic passed CI through the smoke test. Waiting for the author's run on a Colab A100 (Definition of Done step 4).",
+    "evidence": "Full Yoruba run done on Colab 2026-12-21; adapter, results.csv, loss_history.csv and test_predictions.csv are in Drive (fine_tuning/run/). Still to confirm: the last cell (adapter reload check) passed. The executed notebook is not saved in the repository.",
     "testedAt": ""
   },
   {
@@ -78,5 +78,61 @@
     "status": "pass",
     "evidence": "QA round 4 (Gemma 3 4B): 0 Blocker, 0 Major. Open Minor: QA-010 (docs/dataset.md:95 count), QA-013 (alpha 64 vs the guide's 16, documented), QA-014 (evaluate.py sets padding_side globally). QA-009 and QA-011 are closed: the TwinsForChange URL resolves to the pushed branch (git ls-remote), and notebook line 140 gives the real 6,283/876/876. Provisional: torch tests wait for CI with a licensed HF_TOKEN.",
     "testedAt": "2026-12-20"
+  },
+  {
+    "id": "F10",
+    "name": "English-Swahili dataset in data/fine_tuning/en_sw_parallel.csv, documented in docs/dataset.md",
+    "owner": "translator",
+    "status": "pass",
+    "evidence": "build_dataset --language swahili: 32,247 rows; check_dataset.py swahili: all blocking checks passed; split 30,294 / 876 / 876.",
+    "testedAt": "2026-12-23"
+  },
+  {
+    "id": "F11",
+    "name": "Language setting in src/fine_tuning (languages.py), Yoruba results unchanged, tests for both languages",
+    "owner": "developer",
+    "status": "not-started",
+    "evidence": "Written 2026-12-23. Local: ruff clean, torch-free tests pass; the Yoruba CSV (md5 581f38aa...) and split are identical to the previous code. Waiting for CI (torch tests for both languages) and a QA round.",
+    "testedAt": ""
+  },
+  {
+    "id": "F12",
+    "name": "Swahili notebook notebooks/fine_tuning_swahili.ipynb, run on a Colab A100",
+    "owner": "developer",
+    "status": "not-started",
+    "evidence": "Notebook written; needs the branch pushed, then the author's run.",
+    "testedAt": ""
+  },
+  {
+    "id": "R1",
+    "name": "Swahili RAG corpus dataset_rag_swahili.csv and its notebook (docs/rag_swahili.md)",
+    "owner": "rag-data-engineer",
+    "status": "pass",
+    "evidence": "notebooks/creation_dataset_rag_swahili.ipynb: code cells run in order (no notebook runner installed, so saved without outputs) and wrote dataset_rag_swahili.csv, 15,791 rows (AfriMGSM 258, AfriMMLU 608, Belebele 900, MAFAND 6,552, GSM8K 7,473). Asserts passed: AfriMGSM answer_number, AfriMMLU subject+answer, Belebele (link, question_number) and correct answer, row counts, NFC applied, no empty cells, no repeated rows. Rows and licences in docs/dataset.md. dataset_rag.csv and the Yoruba notebook unchanged (md5 checked).",
+    "testedAt": "2026-12-23"
+  },
+  {
+    "id": "R2",
+    "name": "Swahili in the RAG pipeline and in POST /ask/rag, Yoruba unchanged",
+    "owner": "rag-developer",
+    "status": "pass",
+    "evidence": "src/modules/rag/languages.py + prompts/rag_prompt_swahili.py; POST /ask/rag takes language, RAG_LANGUAGES picks what loads. `pytest tests/rag -q`: 18 passed (fake model and embeddings, in-memory Qdrant); ruff clean. Yoruba tutor prompt, router prompt and router examples are identical to before (dump compared with cmp, sha256 kept in the tests); the section reordering gives the same output as the old function on 37,449 texts. Not run with real Qdrant, bge-m3 or Gemma (R4); the Swahili text still needs a speaker.",
+    "testedAt": "2026-12-23"
+  },
+  {
+    "id": "R3",
+    "name": "QA verdict PASS in qa/rag_swahili_qa_report.md",
+    "owner": "rag-qa-engineer",
+    "status": "pass",
+    "evidence": "qa/rag_swahili_qa_report.md, round 1: PASS, 0 Blocker, 0 Major, 5 Minor (QA-S01 to S05). pytest tests/rag: 48 passed, ruff clean; every Swahili row matches its source; Yoruba prompts and settings identical to HEAD. Fake models only: real run and Swahili wording are R4.",
+    "testedAt": "2026-12-23"
+  },
+  {
+    "id": "R4",
+    "name": "Real run with Qdrant, bge-m3 and Gemma, and the Swahili prompt checked by a speaker",
+    "owner": "author",
+    "status": "not-started",
+    "evidence": "Needs the author's work PC and a Swahili speaker.",
+    "testedAt": ""
   }
 ]
